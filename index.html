@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16233b">
+<title>Pemindai Lembar Jawaban — SMK PGRI 3 Randudongkal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ===== Tema ===== */
+:root{
+  --ink:#16233b; --ink2:#46546e; --paper:#f4f1e8; --card:#fffdf8; --line:#e1dac8;
+  --accent:#1f6f5c; --accent2:#e9f3ef; --ok:#15803d; --okbg:#e6f4ea; --bad:#b91c1c; --badbg:#fde8e8;
+  --warn:#b45309; --warnbg:#fdf1de; --blue:#2563eb; --r:12px;
+  --shadow:0 1px 2px rgba(22,35,59,.06),0 6px 20px rgba(22,35,59,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:15px;line-height:1.45}
+body.noscroll{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+a{color:var(--accent)}
+
+/* Tombol */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px;transition:background-color .15s,transform .1s,border-color .15s;white-space:nowrap}
+.btn:hover{border-color:var(--ink2)}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{background:#185a4a}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.danger{color:var(--bad);border-color:#f3c4c4}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn svg{width:16px;height:16px;flex:none}
+.btn[disabled]{opacity:.5;pointer-events:none}
+
+/* Form */
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.fld>span{font-size:12px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,111,92,.15)}
+textarea{resize:vertical;min-height:110px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:12px;align-items:flex-end}
+.wrap{flex-wrap:wrap}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+
+/* Layout */
+.top{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.04em}
+.brand h1{font-size:17px}
+.brand p{margin:0;font-size:12px;opacity:.75}
+.who{display:flex;gap:8px;align-items:center;font-size:12px;flex-wrap:wrap}
+.who .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.badge{padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:600}
+.tabs{position:sticky;top:64px;z-index:15;display:flex;gap:4px;padding:8px 16px;background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:0;background:transparent;padding:9px 14px;border-radius:9px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap;transition:background-color .15s,color .15s}
+.tab.on{background:var(--ink);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 80px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:16px;animation:rise .35s ease both}
+.panel h2{font-size:18px;margin-bottom:4px}
+.panel h3{font-size:15px}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 12px}
+.note{padding:10px 12px;border-radius:10px;font-size:13px;margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.note.warn{background:var(--warnbg);color:var(--warn)}
+.note.info{background:var(--accent2);color:var(--accent)}
+.note.bad{background:var(--badbg);color:var(--bad)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Tabel absensi */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+table.att{width:100%;border-collapse:collapse;font-size:14px}
+.att th{background:#f8f6ef;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);padding:10px;border-bottom:1px solid var(--line)}
+.att td{padding:8px 10px;border-bottom:1px solid #efeadc;vertical-align:middle}
+.att tr:last-child td{border-bottom:0}
+.att tr:hover td{background:#fcfbf6}
+.att .c-no{width:44px;font-weight:700;color:var(--ink2)}
+.att .c-b,.att .c-s,.att .c-n{text-align:center;width:64px}
+.att .c-act{text-align:right;white-space:nowrap}
+.att .c-act .btn{margin-left:4px}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.st-belum{background:#eee9dc;color:#6b6557}
+.st-sudah{background:var(--okbg);color:var(--ok)}
+.st-cek{background:var(--warnbg);color:var(--warn)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:96px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--ink2)}
+
+/* Kartu kelas & ujian */
+.grp{margin-top:18px}
+.grp h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--ink2);transform:translateY(-1px)}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(31,111,92,.2)}
+.card .t{font-weight:700;font-size:16px}
+.card .m{font-size:13px;color:var(--ink2)}
+.card .a{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+
+/* Grid per nomor */
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px}
+.qc{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 4px 3px 8px;transition:background-color .15s,border-color .15s}
+.qc span{font-size:12px;font-weight:700;color:var(--ink2);min-width:20px}
+.qc select{padding:4px 2px;border:0;background:transparent;font-weight:700;font-family:"JetBrains Mono",monospace;box-shadow:none}
+.qc.ok{background:var(--okbg);border-color:#b7e0c4}
+.qc.wrong{background:var(--badbg);border-color:#f3c4c4}
+.qc.dbl{background:#fff1f1;border-color:var(--bad)}
+.qc.man{outline:2px dashed var(--blue);outline-offset:-2px}
+
+/* Layar pemindai (layar penuh) */
+.scan{position:fixed;inset:0;z-index:50;background:#0f1726;color:#fff;display:flex;flex-direction:column}
+.scan-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.1);gap:10px}
+.scan-head h2{font-size:16px}
+.scan-body{flex:1;overflow:auto;padding:12px 14px}
+.scan-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:10px 14px;border-top:1px solid rgba(255,255,255,.1);background:#0b111d}
+.scan .btn{background:#1d2a40;border-color:#2c3c58;color:#fff}
+.scan .btn.pri{background:#2fa27f;border-color:#2fa27f}
+.scan .btn.danger{color:#ff9d9d}
+.scan .hint{font-size:13px;color:#b9c4d6;margin:6px 0}
+.scan input,.scan select{background:#fff;color:var(--ink)}
+.scan .fld>span{color:#b9c4d6}
+.ce-wrap{width:100%;display:flex;justify-content:center}
+.ce-wrap canvas{touch-action:none;border-radius:6px;display:block}
+.rev{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.rev canvas{width:100%;height:auto;background:#fff;border-radius:6px;display:block;touch-action:manipulation}
+.rev .qc{background:#18243a;border-color:#2c3c58}
+.rev .qc span{color:#b9c4d6}
+.rev .qc select{color:#fff;background:transparent}
+.rev .qc select option{color:var(--ink)}
+.rev .qc.ok{background:#123b2b;border-color:#1f7a55}
+.rev .qc.wrong{background:#43191c;border-color:#8f2f35}
+.rev .qc.dbl{background:#5a1a1f;border-color:#ff6b6b}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sum div{background:#18243a;border:1px solid #2c3c58;border-radius:8px;padding:6px 10px;font-size:13px}
+.sum b{font-size:16px;margin-left:4px}
+.cal-prompt{background:#2563eb;color:#fff;padding:8px 12px;border-radius:8px;font-weight:700;font-size:14px;margin:8px 0}
+.cal-prompt.done{background:#2fa27f}
+.cal-canvas{width:100%;max-width:820px;height:auto;display:block;margin:0 auto;background:#fff;border-radius:6px;touch-action:none;cursor:crosshair}
+
+/* Modal biasa */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(15,23,38,.55);display:grid;place-items:center;padding:16px}
+.modal-card{background:var(--card);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:rise .2s ease both}
+.modal-card h2{font-size:18px;margin-bottom:12px}
+.modal-card .fld{margin-bottom:12px}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+
+/* Login */
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 10%,#e6efe9 0,transparent 40%),var(--paper)}
+.auth-card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:var(--shadow)}
+.auth-card .logo{background:var(--ink);color:#fff;margin-bottom:14px}
+.auth-card h1{font-size:22px}
+.auth-card .fld{margin-top:12px}
+.seg{display:flex;background:#eee9dc;border-radius:10px;padding:4px;margin:16px 0 4px}
+.seg button{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;font-weight:700;cursor:pointer;color:var(--ink2)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:0;margin-top:10px;font-size:13px}
+
+/* Toast */
+#toasts{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:calc(100% - 32px);max-width:440px}
+.toast{background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:rise .2s ease both}
+.toast.bad{background:var(--bad)}
+.toast.ok{background:var(--accent)}
+
+/* HP */
+@media (max-width:760px){
+  .top{padding:10px 14px}
+  .tabs{top:auto;position:relative}
+  main{padding:14px 10px 80px}
+  .panel{padding:14px}
+  .rev{grid-template-columns:1fr}
+  .row{flex-direction:column;align-items:stretch}
+  table.att thead{display:none}
+  table.att tr{display:grid;grid-template-columns:36px 1fr auto;grid-template-areas:"no name st" "no b s" "act act act";border-bottom:1px solid #efeadc;padding:8px 4px}
+  .att td{border:0;padding:3px 6px}
+  .att .c-no{grid-area:no}
+  .att .c-name{grid-area:name;font-weight:700}
+  .att .c-st{grid-area:st}
+  .att .c-b,.att .c-s,.att .c-n{display:inline;width:auto;text-align:left;font-size:13px;color:var(--ink2)}
+  .att .c-b{grid-area:b}
+  .att .c-s{grid-area:s}
+  .att .c-n{grid-column:3;grid-row:2;text-align:right}
+  .att .c-b::before,.att .c-s::before,.att .c-n::before{content:attr(data-l) ": "}
+  .att .c-act{grid-area:act;text-align:left;display:flex;gap:6px;padding-top:6px}
+  .att .c-act .btn{margin:0;flex:1;justify-content:center}
+  .att tr:last-child{border-bottom:0}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Layar login ===== -->
+<div id="authView" class="auth hidden">
+  <div class="auth-card">
+    <div class="logo">LJK</div>
+    <h1>Pemindai Lembar Jawaban</h1>
+    <p class="sub">SMK PGRI 3 Randudongkal — masuk dengan akun guru.</p>
+    <div class="seg">
+      <button id="segLogin" class="on" data-testid="auth-tab-login">Masuk</button>
+      <button id="segReg" data-testid="auth-tab-register">Daftar akun baru</button>
+    </div>
+    <form id="authForm">
+      <label class="fld"><span>Email</span><input type="email" id="authEmail" required autocomplete="email" data-testid="auth-email-input"></label>
+      <label class="fld"><span>Password</span><input type="password" id="authPass" required minlength="6" autocomplete="current-password" data-testid="auth-password-input"></label>
+      <label class="fld hidden" id="authPass2Wrap"><span>Ulangi password</span><input type="password" id="authPass2" minlength="6" autocomplete="new-password" data-testid="auth-password2-input"></label>
+      <button class="btn pri" style="width:100%;justify-content:center;margin-top:16px" id="authSubmit" data-testid="auth-submit-button">Masuk</button>
+    </form>
+    <button class="linkbtn" id="btnForgot" data-testid="auth-forgot-button">Lupa password?</button>
+    <p class="note bad hidden" id="authErr" data-testid="auth-error"></p>
+  </div>
+</div>
+
+<!-- ===== Aplikasi utama ===== -->
+<div id="appView" class="hidden">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">LJK</div>
+      <div><h1>Pemindai Lembar Jawaban</h1><p>SMK PGRI 3 Randudongkal</p></div>
+    </div>
+    <div class="who">
+      <span class="badge" id="modeBadge" data-testid="mode-badge"></span>
+      <span class="badge" id="syncState" data-testid="sync-state"></span>
+      <span id="userEmail" data-testid="user-email"></span>
+      <button class="btn sm" id="btnLogout" data-testid="logout-button">Keluar</button>
+    </div>
+  </header>
+  <nav class="tabs">
+    <button class="tab" data-tab="absen" data-testid="tab-absen">Absensi &amp; Scan</button>
+    <button class="tab" data-tab="kelas" data-testid="tab-kelas">Daftar Kelas</button>
+    <button class="tab" data-tab="kunci" data-testid="tab-kunci">Kunci Jawaban</button>
+    <button class="tab" data-tab="template" data-testid="tab-template">Template Lembar</button>
+  </nav>
+  <main>
+    <section id="tab-absen" class="hidden"></section>
+    <section id="tab-kelas" class="hidden"></section>
+    <section id="tab-kunci" class="hidden"></section>
+    <section id="tab-template" class="hidden"></section>
+  </main>
+</div>
+
+<!-- ===== Layar pemindai (sudut, kalibrasi, koreksi) ===== -->
+<div id="scan" class="scan hidden" data-testid="scanner">
+  <div class="scan-head">
+    <h2 id="scanTitle"></h2>
+    <button class="btn sm" id="scanClose" data-testid="scanner-close-button">Tutup</button>
+  </div>
+  <div class="scan-body" id="scanBody"></div>
+  <div class="scan-foot" id="scanFoot"></div>
+</div>
+
+<div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden data-testid="file-camera-input">
+<input type="file" id="fileUp" accept="image/*" hidden data-testid="file-upload-input">
+<div id="toasts"></div>
+
+<!-- ======================================================================
+     INTI PEMBACAAN OMR (fungsi murni, tanpa DOM: homografi, binarisasi,
+     posisi kotak, rasio piksel gelap, keputusan per nomor)
+     ====================================================================== -->
+<script id="omr-core">
+const OMR = (() => {
+  // Eliminasi Gauss untuk sistem linear Ax = b
+  function solve(A, b) {
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      const v = M[c][c];
+      if (Math.abs(v) < 1e-12) return null;
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c] / v;
+        for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+      }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+
+  // Homografi 3x3 yang memetakan 4 titik src -> 4 titik dst
+  function homography(src, dst) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+    }
+    const h = solve(A, b);
+    return h ? [...h, 1] : null;
+  }
+
+  // Luruskan foto: corners = [kiri-atas, kanan-atas, kanan-bawah, kiri-bawah] (koordinat foto)
+  function warp(img, corners, W, H) {
+    const m = homography([[0, 0], [W, 0], [W, H], [0, H]], corners);
+    if (!m) throw new Error('Titik sudut tidak valid');
+    const sw = img.width, sh = img.height, sd = img.data, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const X = x + 0.5, Y = y + 0.5, d = m[6] * X + m[7] * Y + m[8];
+        let sx = (m[0] * X + m[1] * Y + m[2]) / d - 0.5, sy = (m[3] * X + m[4] * Y + m[5]) / d - 0.5;
+        const o = (y * W + x) * 4;
+        if (sx < 0 || sy < 0 || sx > sw - 1 || sy > sh - 1) { out[o] = out[o + 1] = out[o + 2] = 255; out[o + 3] = 255; continue; }
+        const x0 = sx | 0, y0 = sy | 0, x1 = Math.min(x0 + 1, sw - 1), y1 = Math.min(y0 + 1, sh - 1), fx = sx - x0, fy = sy - y0;
+        const i00 = (y0 * sw + x0) * 4, i10 = (y0 * sw + x1) * 4, i01 = (y1 * sw + x0) * 4, i11 = (y1 * sw + x1) * 4;
+        for (let k = 0; k < 3; k++) {
+          out[o + k] = (sd[i00 + k] * (1 - fx) + sd[i10 + k] * fx) * (1 - fy) + (sd[i01 + k] * (1 - fx) + sd[i11 + k] * fx) * fy;
+        }
+        out[o + 3] = 255;
+      }
+    }
+    return { width: W, height: H, data: out };
+  }
+
+  // Binarisasi ambang adaptif (metode Bradley, integral image) -> 1 = piksel gelap
+  function binarize(img, t = 0.15) {
+    const W = img.width, H = img.height, d = img.data, n = W * H, g = new Float32Array(n);
+    for (let i = 0; i < n; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    const S = W + 1, I = new Float64Array(S * (H + 1));
+    for (let y = 0; y < H; y++) {
+      let row = 0;
+      for (let x = 0; x < W; x++) { row += g[y * W + x]; I[(y + 1) * S + x + 1] = I[y * S + x + 1] + row; }
+    }
+    const half = Math.max(4, Math.round(W / 80)), bin = new Uint8Array(n);
+    for (let y = 0; y < H; y++) {
+      const y1 = Math.max(0, y - half), y2 = Math.min(H - 1, y + half);
+      for (let x = 0; x < W; x++) {
+        const x1 = Math.max(0, x - half), x2 = Math.min(W - 1, x + half);
+        const cnt = (x2 - x1 + 1) * (y2 - y1 + 1);
+        const sum = I[(y2 + 1) * S + x2 + 1] - I[y1 * S + x2 + 1] - I[(y2 + 1) * S + x1] + I[y1 * S + x1];
+        bin[y * W + x] = g[y * W + x] * cnt < sum * (1 - t) ? 1 : 0;
+      }
+    }
+    return bin;
+  }
+
+  // Posisi titik tengah & ukuran area sampel tiap kotak dari titik kalibrasi
+  function boxes(tpl) {
+    const { a1, cLast, rLast, starts } = tpl.pts, nc = tpl.nc, rows0 = tpl.perTable[0];
+    const dx = [(cLast[0] - a1[0]) / (nc - 1), (cLast[1] - a1[1]) / (nc - 1)];
+    const dy = [(rLast[0] - a1[0]) / (rows0 - 1), (rLast[1] - a1[1]) / (rows0 - 1)];
+    const w = Math.hypot(dx[0], dx[1]) * 0.72, h = Math.hypot(dy[0], dy[1]) * 0.72;
+    const list = [];
+    let q = 0;
+    tpl.perTable.forEach((cnt, t) => {
+      const o = t === 0 ? a1 : starts[t - 1];
+      for (let r = 0; r < cnt && q < tpl.numQ; r++, q++) {
+        const row = [];
+        for (let c = 0; c < nc; c++) row.push({ x: o[0] + r * dy[0] + c * dx[0], y: o[1] + r * dy[1] + c * dx[1], w, h });
+        list.push(row);
+      }
+    });
+    return list;
+  }
+
+  // Rasio piksel gelap tiap kotak: hasil [nomor][pilihan]
+  function measure(bin, W, H, tpl) {
+    return boxes(tpl).map(row => row.map(b => {
+      const x0 = Math.max(0, Math.round(b.x - b.w / 2)), x1 = Math.min(W - 1, Math.round(b.x + b.w / 2));
+      const y0 = Math.max(0, Math.round(b.y - b.h / 2)), y1 = Math.min(H - 1, Math.round(b.y + b.h / 2));
+      let dark = 0, tot = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { dark += bin[y * W + x]; tot++; }
+      return tot ? dark / tot : 0;
+    }));
+  }
+
+  function median(a) {
+    const s = [...a].sort((p, q) => p - q), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  // Keputusan per nomor: '-' kosong, huruf = jawaban, '*' = ganda/ragu
+  function decide(ratios, baseline, T, letters) {
+    return ratios.map((row, q) => {
+      const base = baseline && baseline[q];
+      let adj = row.map((r, c) => r - (base ? (base[c] || 0) : 0));
+      const m = median(adj);
+      adj = adj.map(v => Math.max(0, v - (base ? Math.max(0, m) : m)));  // buang "latar" huruf/garis tercetak
+      const order = adj.map((v, c) => c).sort((a, b) => adj[b] - adj[a]);
+      const best = adj[order[0]], second = adj[order[1]] || 0;
+      if (best < T) return { ch: '-', adj, marked: [] };
+      const marked = order.filter(c => adj[c] >= T);
+      // ganda/ragu: pilihan kedua cukup kuat (>= 3/4 ambang) dan rasio tertinggi < 1,8 x kedua
+      if (second >= T * 0.75 && best < 1.8 * second) return { ch: '*', adj, marked: order.filter(c => adj[c] >= T * 0.75) };
+      return { ch: letters[order[0]], adj, marked: [order[0]] };
+    });
+  }
+
+  // Ubah sensitivitas (1-100) menjadi ambang rasio
+  const threshold = sens => 0.01 + 0.12 * (100 - sens) / 100;
+
+  return { solve, homography, warp, binarize, boxes, measure, decide, median, threshold };
+})();
+if (typeof module !== 'undefined') module.exports = OMR;
+</script>
+
+<!-- ======================================================================
+     APLIKASI
+     ====================================================================== -->
+<script>
+/* ---------- KONFIGURASI FIREBASE ----------
+   Kosongkan ({}) untuk mode lokal (localStorage, tanpa login).
+   Isi dengan konfigurasi dari Firebase Console > Project settings > Your apps. */
+const FIREBASE_CONFIG = {
+  // apiKey: "AIza...",
+  // authDomain: "nama-project.firebaseapp.com",
+  // projectId: "nama-project",
+  // storageBucket: "nama-project.appspot.com",
+  // messagingSenderId: "1234567890",
+  // appId: "1:1234567890:web:abcdef"
+};
+const FB_VER = '10.12.2';
+const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const CLOUD = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
+const LETTERS = 'ABCDE';
+const DEFAULT_CORNERS = [[0.08, 0.08], [0.92, 0.08], [0.92, 0.92], [0.08, 0.92]];
+const ST_LABEL = { belum: 'Belum', sudah: 'Sudah', cek: 'Perlu cek' };
+// Template bawaan lembar SMK PGRI 3 Randudongkal (diukur dari foto asli; 4 sudut = persegi panjang tabel)
+const DEFAULT_TPL = {
+  numQ: 40, perTable: [15, 15, 10], nc: 5, W: 1000, H: 480, builtin: true, by: 'bawaan', baseline: null,
+  pts: { a1: [80, 57], cLast: [285, 57], rLast: [80, 465], starts: [[425, 57], [770, 57]] },
+  corners: [[0.124, 0.29], [0.897, 0.293], [0.907, 0.572], [0.117, 0.574]]
+};
+
+/* ---------- Utilitas ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmtNum = v => (typeof v === 'number' ? v.toLocaleString('id-ID', { maximumFractionDigits: 2 }) : v);
+const ICON = {
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+  rot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>'
+};
+
+function toast(msg, type = '') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + type; t.textContent = msg;
+  t.setAttribute('data-testid', 'toast');
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error('Gagal memuat ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+/* ---------- State ---------- */
+let DB = emptyData();          // data guru: kelas, ujian, hasil, pengaturan
+let TPL = null;                // template lembar (bersama)
+let UID = null, EMAIL = '';
+let fb = null, fs = null;      // firebase auth & firestore
+let unsubUser = null, unsubTpl = null, saveTimer = null, lastSaved = '';
+const UI = Object.assign({ tab: 'absen', examId: null, classId: null, keyExamId: null, keyJenjang: null, withAns: false },
+  JSON.parse(localStorage.getItem('omr_ui') || '{}'));
+
+function emptyData() { return { classes: [], exams: [], results: {}, settings: { sens: 75 } }; }
+function normalize(d) {
+  const e = emptyData();
+  d = d && typeof d === 'object' ? d : {};
+  return {
+    classes: Array.isArray(d.classes) ? d.classes : e.classes,
+    exams: Array.isArray(d.exams) ? d.exams : e.exams,
+    results: d.results && typeof d.results === 'object' ? d.results : e.results,
+    settings: Object.assign(e.settings, d.settings || {})
+  };
+}
+const saveUI = () => localStorage.setItem('omr_ui', JSON.stringify(UI));
+const lsKey = () => 'omr_data_' + (UID || 'local');
+
+/* Simpan data guru: localStorage (cache) + Firestore users/{uid} sebagai string JSON */
+function persist() {
+  const s = JSON.stringify(DB);
+  localStorage.setItem(lsKey(), s);
+  if (!CLOUD || !UID) return;
+  setSync('saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 700);
+}
+// Kirim simpanan tertunda segera (dipanggil juga saat tab ditutup / keluar)
+function flushSave() {
+  if (!saveTimer || !CLOUD || !UID) return Promise.resolve();
+  clearTimeout(saveTimer); saveTimer = null;
+  const str = JSON.stringify(DB);
+  lastSaved = str;
+  return fs.collection('users').doc(UID).set({ data: str, email: EMAIL, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(() => setSync('ok'))
+    .catch(e => { setSync('err'); toast('Gagal menyimpan ke cloud: ' + e.message, 'bad'); });
+}
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+/* Simpan template lembar: localStorage + Firestore shared/template */
+function saveTemplate() {
+  const s = JSON.stringify(TPL);
+  localStorage.setItem('omr_tpl', s);
+  if (CLOUD && UID) {
+    fs.collection('shared').doc('template').set({ data: s, by: EMAIL, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+      .catch(e => toast('Gagal menyimpan template ke cloud: ' + e.message, 'bad'));
+  }
+}
+function setSync(st) {
+  const el = $('#syncState');
+  if (!CLOUD) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.textContent = { saving: 'Menyimpan…', ok: 'Tersinkron', err: 'Gagal sinkron', wait: 'Memuat…' }[st];
+}
+
+/* ---------- Mode lokal / cloud & login ---------- */
+async function boot() {
+  try { TPL = JSON.parse(localStorage.getItem('omr_tpl') || 'null'); } catch (e) { TPL = null; }
+  if (!TPL) TPL = JSON.parse(JSON.stringify(DEFAULT_TPL));
+  if (!CLOUD) {
+    DB = normalize(JSON.parse(localStorage.getItem(lsKey()) || 'null'));
+    $('#modeBadge').textContent = 'Mode lokal (perangkat ini)';
+    $('#btnLogout').classList.add('hidden');
+    showApp();
+    return;
+  }
+  $('#modeBadge').textContent = 'Cloud';
+  try {
+    await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app-compat.js`);
+    await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-auth-compat.js`);
+    await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore-compat.js`);
+  } catch (e) {
+    $('#authView').classList.remove('hidden');
+    authError('Firebase gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.');
+    return;
+  }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  fb = firebase.auth(); fs = firebase.firestore();
+  fb.onAuthStateChanged(user => {
+    if (unsubUser) unsubUser(); if (unsubTpl) unsubTpl();
+    unsubUser = unsubTpl = null;
+    if (!user) { UID = null; $('#appView').classList.add('hidden'); $('#authView').classList.remove('hidden'); return; }
+    UID = user.uid; EMAIL = user.email || '';
+    DB = normalize(JSON.parse(localStorage.getItem(lsKey()) || 'null'));
+    $('#userEmail').textContent = EMAIL;
+    setSync('wait');
+    showApp();
+    // Sinkron real-time data guru
+    unsubUser = fs.collection('users').doc(UID).onSnapshot(snap => {
+      if (snap.metadata.hasPendingWrites) return;
+      if (!snap.exists) { persist(); return; }
+      const s = snap.data().data;
+      setSync('ok');
+      if (typeof s === 'string' && s !== lastSaved && s !== JSON.stringify(DB)) {
+        try { DB = normalize(JSON.parse(s)); lastSaved = s; localStorage.setItem(lsKey(), s); renderAll(); } catch (e) { toast('Data cloud rusak', 'bad'); }
+      }
+    }, e => { setSync('err'); toast('Sinkron gagal: ' + e.message, 'bad'); });
+    // Sinkron template bersama
+    unsubTpl = fs.collection('shared').doc('template').onSnapshot(snap => {
+      if (snap.metadata.hasPendingWrites || !snap.exists) return;
+      try {
+        const s = snap.data().data;
+        if (s && s !== JSON.stringify(TPL)) { TPL = JSON.parse(s); localStorage.setItem('omr_tpl', s); renderAll(); }
+      } catch (e) { /* abaikan */ }
+    }, () => {});
+  });
+}
+
+const AUTH_ERR = {
+  'auth/invalid-email': 'Format email tidak valid.',
+  'auth/user-not-found': 'Email atau password salah.',
+  'auth/wrong-password': 'Email atau password salah.',
+  'auth/invalid-credential': 'Email atau password salah.',
+  'auth/invalid-login-credentials': 'Email atau password salah.',
+  'auth/email-already-in-use': 'Email sudah terdaftar. Silakan masuk.',
+  'auth/weak-password': 'Password minimal 6 karakter.',
+  'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
+  'auth/network-request-failed': 'Koneksi internet bermasalah.',
+  'auth/unauthorized-domain': 'Domain ini belum diizinkan di Firebase (Authorized domains).',
+  'auth/operation-not-allowed': 'Login Email/Password belum diaktifkan di Firebase.'
+};
+function authError(msg) { const el = $('#authErr'); el.textContent = msg; el.classList.toggle('hidden', !msg); }
+let regMode = false;
+function setRegMode(on) {
+  regMode = on;
+  $('#segLogin').classList.toggle('on', !on); $('#segReg').classList.toggle('on', on);
+  $('#authPass2Wrap').classList.toggle('hidden', !on);
+  $('#authSubmit').textContent = on ? 'Daftar' : 'Masuk';
+  authError('');
+}
+$('#segLogin').onclick = () => setRegMode(false);
+$('#segReg').onclick = () => setRegMode(true);
+$('#authForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!fb) return;
+  const em = $('#authEmail').value.trim(), pw = $('#authPass').value;
+  authError('');
+  try {
+    if (regMode) {
+      if (pw !== $('#authPass2').value) return authError('Ulangi password tidak sama.');
+      await fb.createUserWithEmailAndPassword(em, pw);
+    } else await fb.signInWithEmailAndPassword(em, pw);
+  } catch (err) { authError(AUTH_ERR[err.code] || err.message); }
+};
+$('#btnForgot').onclick = async () => {
+  const em = $('#authEmail').value.trim();
+  if (!em) return authError('Isi email terlebih dahulu, lalu klik "Lupa password?".');
+  try { await fb.sendPasswordResetEmail(em); authError(''); toast('Tautan reset password dikirim ke ' + em, 'ok'); }
+  catch (err) { authError(AUTH_ERR[err.code] || err.message); }
+};
+$('#btnLogout').onclick = async () => {
+  if (!fb || !confirm('Keluar dari akun?')) return;
+  await flushSave();
+  if (S) closeScanner();
+  $('#authPass').value = $('#authPass2').value = '';
+  fb.signOut();
+};
+
+function showApp() {
+  $('#authView').classList.add('hidden');
+  $('#appView').classList.remove('hidden');
+  setSync(CLOUD ? 'wait' : 'ok');
+  renderAll();
+}
+
+/* ---------- Helper data ---------- */
+const JORDER = { X: 1, XI: 2, XII: 3, XIII: 4 };
+function sortedClasses() {
+  return [...DB.classes].sort((a, b) => (JORDER[a.jenjang] || 9) - (JORDER[b.jenjang] || 9) || a.jenjang.localeCompare(b.jenjang) || a.name.localeCompare(b.name, 'id', { numeric: true }));
+}
+function jenjangList() {
+  const s = new Set(DB.classes.map(c => c.jenjang));
+  DB.exams.forEach(e => Object.keys(e.keys || {}).forEach(j => s.add(j)));
+  return [...s].sort((a, b) => (JORDER[a] || 9) - (JORDER[b] || 9) || a.localeCompare(b));
+}
+const numQ = () => (TPL ? TPL.numQ : 40);
+const letters = () => LETTERS.slice(0, TPL ? TPL.nc : 5);
+const getExam = id => DB.exams.find(e => e.id === id);
+const getClass = id => DB.classes.find(c => c.id === id);
+function getRes(eid, cid, i) { return ((DB.results[eid] || {})[cid] || {})[i] || null; }
+function setRes(eid, cid, i, val) {
+  DB.results[eid] = DB.results[eid] || {};
+  DB.results[eid][cid] = DB.results[eid][cid] || {};
+  if (val) DB.results[eid][cid][i] = val; else delete DB.results[eid][cid][i];
+}
+const statusOf = r => (!r ? 'belum' : r.ans.includes('*') ? 'cek' : 'sudah');
+function keyOf(exam, jenjang) { return ((exam && exam.keys) || {})[jenjang] || ''; }
+// Skor: hanya nomor yang punya kunci dihitung; kosong/ganda = salah
+function score(ans, key) {
+  let b = 0, n = 0;
+  for (let i = 0; i < key.length; i++) if (/[A-E]/.test(key[i])) { n++; if (ans[i] === key[i]) b++; }
+  return { benar: b, salah: n - b, nilai: n ? Math.round(b / n * 10000) / 100 : 0, n };
+}
+// Tempel kunci: "1. A 2. B", "1 A\n2 B", atau deretan huruf "ABCDE..."
+function parseKey(text, n, L) {
+  const out = Array(n).fill('-'), t = text.toUpperCase(), allowed = new RegExp('[' + L + ']');
+  const re = /(\d{1,3})\s*[.)\-:=]?\s*([A-E])(?![A-Z])/g;
+  let m, found = 0;
+  while ((m = re.exec(t))) { const q = +m[1]; if (q >= 1 && q <= n && allowed.test(m[2])) { out[q - 1] = m[2]; found++; } }
+  if (!found) {
+    const s = t.replace(new RegExp('[^' + L + '\\-]', 'g'), '');  // '-' = nomor kosong, posisi tetap
+    for (let i = 0; i < Math.min(n, s.length); i++) out[i] = s[i];
+  }
+  return out.join('');
+}
+// Tempel nama dari Excel: satu nama per baris (kolom nomor diabaikan)
+function parseNames(text) {
+  return text.split(/\r?\n/).map(line => {
+    if (line.includes('\t')) {
+      const cells = line.split('\t').map(s => s.trim()).filter(s => s && !/^\d+[.)]?$/.test(s));
+      return cells.sort((a, b) => b.length - a.length)[0] || '';
+    }
+    return line.replace(/^\s*\d+\s*[.)\-]?\s+/, '').trim();
+  }).filter(Boolean);
+}
+
+/* ---------- Render ---------- */
+function renderAll() {
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
+  ['absen', 'kelas', 'kunci', 'template'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== UI.tab));
+  ({ absen: renderAbsen, kelas: renderKelas, kunci: renderKunci, template: renderTemplate })[UI.tab]();
+}
+$$('.tab').forEach(b => b.onclick = () => { UI.tab = b.dataset.tab; saveUI(); renderAll(); });
+function goTab(t) { UI.tab = t; saveUI(); renderAll(); window.scrollTo(0, 0); }
+
+function classOptions(sel) {
+  const groups = {};
+  sortedClasses().forEach(c => (groups[c.jenjang] = groups[c.jenjang] || []).push(c));
+  return Object.keys(groups).map(j => `<optgroup label="Jenjang ${esc(j)}">${groups[j].map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
+}
+
+/* === Tab Absensi & Scan === */
+function renderAbsen() {
+  const el = $('#tab-absen');
+  if (!getExam(UI.examId)) UI.examId = DB.exams[0] ? DB.exams[0].id : null;
+  if (!getClass(UI.classId)) UI.classId = sortedClasses()[0] ? sortedClasses()[0].id : null;
+  const exam = getExam(UI.examId), cls = getClass(UI.classId);
+  let h = `<div class="panel"><h2>Absensi &amp; Scan</h2><p class="sub">Pilih ujian dan kelas, lalu scan lembar tiap siswa sesuai nomor absen.</p>
+    <div class="row wrap">
+      <label class="fld"><span>Ujian / Mata pelajaran</span><select id="selExam" data-testid="absen-exam-select">${DB.exams.map(e => `<option value="${e.id}" ${e.id === UI.examId ? 'selected' : ''}>${esc(e.name)}</option>`).join('') || '<option>— belum ada ujian —</option>'}</select></label>
+      <label class="fld"><span>Kelas</span><select id="selClass" data-testid="absen-class-select">${classOptions(UI.classId) || '<option>— belum ada kelas —</option>'}</select></label>
+    </div>`;
+  if (!TPL) h += `<div class="note warn" data-testid="absen-no-template">Template lembar belum dikalibrasi. <button class="btn sm" data-act="goto" data-t="template">Kalibrasi sekarang</button></div>`;
+  if (!exam) h += `<div class="note warn">Belum ada ujian. <button class="btn sm" data-act="goto" data-t="kunci" data-testid="absen-goto-kunci">Buat ujian &amp; kunci</button></div>`;
+  if (!cls) h += `<div class="note warn">Belum ada kelas. <button class="btn sm" data-act="goto" data-t="kelas" data-testid="absen-goto-kelas">Tambah kelas</button></div>`;
+  h += '</div>';
+  if (exam && cls) {
+    const key = keyOf(exam, cls.jenjang);
+    const rows = cls.students.map((nm, i) => {
+      const r = getRes(exam.id, cls.id, i), st = statusOf(r), sc = r && key ? score(r.ans, key) : null;
+      return { nm, i, r, st, sc };
+    });
+    const done = rows.filter(x => x.r), cek = rows.filter(x => x.st === 'cek').length;
+    const avg = done.length && key ? done.reduce((a, x) => a + x.sc.nilai, 0) / done.length : null;
+    h += `<div class="panel">
+      ${key ? '' : `<div class="note warn" data-testid="absen-no-key">Kunci jawaban ${esc(exam.name)} untuk jenjang ${esc(cls.jenjang)} belum diisi — nilai belum bisa dihitung. <button class="btn sm" data-act="goto" data-t="kunci">Isi kunci</button></div>`}
+      <div class="stats">
+        <div class="stat"><b data-testid="stat-total">${rows.length}</b><span>Siswa</span></div>
+        <div class="stat"><b data-testid="stat-done">${done.length}</b><span>Sudah scan</span></div>
+        <div class="stat"><b data-testid="stat-cek">${cek}</b><span>Perlu cek</span></div>
+        <div class="stat"><b data-testid="stat-avg">${avg === null ? '–' : fmtNum(Math.round(avg * 100) / 100)}</b><span>Rata-rata</span></div>
+      </div>
+      <div class="tbl-wrap"><table class="att" data-testid="absen-table"><thead><tr><th>No</th><th>Nama</th><th>Status</th><th style="text-align:center">Benar</th><th style="text-align:center">Salah</th><th style="text-align:center">Nilai</th><th></th></tr></thead><tbody>
+      ${rows.map(x => `<tr data-testid="absen-row-${x.i + 1}">
+        <td class="c-no">${x.i + 1}</td><td class="c-name">${esc(x.nm)}</td>
+        <td class="c-st"><span class="pill st-${x.st}" data-testid="absen-status-${x.i + 1}">${ST_LABEL[x.st]}</span></td>
+        <td class="c-b" data-l="Benar">${x.sc ? x.sc.benar : '–'}</td><td class="c-s" data-l="Salah">${x.sc ? x.sc.salah : '–'}</td>
+        <td class="c-n" data-l="Nilai"><b data-testid="absen-nilai-${x.i + 1}">${x.sc ? fmtNum(x.sc.nilai) : '–'}</b></td>
+        <td class="c-act">
+          <button class="btn sm" data-act="cam" data-i="${x.i}" data-testid="absen-camera-${x.i + 1}">${ICON.cam}Kamera</button>
+          <button class="btn sm" data-act="up" data-i="${x.i}" data-testid="absen-upload-${x.i + 1}">${ICON.up}Unggah</button>
+          <button class="btn sm" data-act="view" data-i="${x.i}" data-testid="absen-view-${x.i + 1}">${ICON.eye}Lihat/koreksi</button>
+        </td></tr>`).join('') || '<tr><td colspan="7">Kelas ini belum punya siswa.</td></tr>'}
+      </tbody></table></div></div>
+      <div class="panel"><h3>Ekspor hasil</h3><p class="sub">Excel memuat SheetJS dari internet; jika gagal, otomatis diunduh sebagai CSV.</p>
+        <label class="chk" style="margin-bottom:12px"><input type="checkbox" id="withAns" ${UI.withAns ? 'checked' : ''} data-testid="export-with-answers-checkbox">Sertakan jawaban per nomor</label>
+        <div class="row wrap" style="align-items:center">
+          <button class="btn" data-act="copy" data-testid="export-copy-button">Salin tabel</button>
+          <button class="btn pri" data-act="xlsx1" data-testid="export-xlsx-class-button">Ekspor Excel (kelas ini)</button>
+          <button class="btn dark" data-act="xlsxAll" data-testid="export-xlsx-all-button">Ekspor Excel (semua kelas)</button>
+        </div></div>`;
+  }
+  el.innerHTML = h;
+  const se = $('#selExam'), sc = $('#selClass');
+  if (se) se.onchange = () => { UI.examId = se.value; saveUI(); renderAbsen(); };
+  if (sc) sc.onchange = () => { UI.classId = sc.value; saveUI(); renderAbsen(); };
+  const wa = $('#withAns'); if (wa) wa.onchange = () => { UI.withAns = wa.checked; saveUI(); };
+}
+$('#tab-absen').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, i = +b.dataset.i, exam = getExam(UI.examId), cls = getClass(UI.classId);
+  if (act === 'goto') return goTab(b.dataset.t);
+  const ctx = { examId: UI.examId, classId: UI.classId, idx: i };
+  if (act === 'cam' || act === 'up') startCapture('student', ctx, act === 'cam');
+  else if (act === 'view') openReviewOnly(ctx);
+  else if (act === 'copy') copyTable(exam, cls);
+  else if (act === 'xlsx1') exportXlsx(exam, [cls]);
+  else if (act === 'xlsxAll') exportXlsx(exam, sortedClasses());
+});
+
+/* === Tab Daftar Kelas === */
+function renderKelas() {
+  const groups = {};
+  sortedClasses().forEach(c => (groups[c.jenjang] = groups[c.jenjang] || []).push(c));
+  $('#tab-kelas').innerHTML = `<div class="panel">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><h2>Daftar Kelas</h2><p class="sub" style="margin:0">Dikelompokkan per jenjang. Nomor absen mengikuti urutan nama.</p></div>
+      <button class="btn pri" data-act="add" data-testid="kelas-add-button">${ICON.plus}Tambah kelas</button>
+    </div>
+    ${Object.keys(groups).map(j => `<div class="grp"><h3>Jenjang ${esc(j)}</h3><div class="cards">
+      ${groups[j].map(c => `<div class="card" data-testid="kelas-card-${c.id}"><div class="t">${esc(c.name)}</div><div class="m">${c.students.length} siswa</div>
+        <div class="a"><button class="btn sm" data-act="edit" data-id="${c.id}" data-testid="kelas-edit-${c.id}">Edit</button>
+        <button class="btn sm" data-act="open" data-id="${c.id}">Buka absensi</button>
+        <button class="btn sm danger" data-act="del" data-id="${c.id}" data-testid="kelas-delete-${c.id}">Hapus</button></div></div>`).join('')}
+    </div></div>`).join('') || '<div class="note info" style="margin-top:16px">Belum ada kelas. Klik "Tambah kelas".</div>'}
+  </div>`;
+}
+$('#tab-kelas').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id;
+  if (b.dataset.act === 'add') openClassForm(null);
+  else if (b.dataset.act === 'edit') openClassForm(id);
+  else if (b.dataset.act === 'open') { UI.classId = id; goTab('absen'); }
+  else if (b.dataset.act === 'del') {
+    const c = getClass(id);
+    if (!confirm(`Hapus kelas ${c.name} beserta semua hasil scan-nya?`)) return;
+    DB.classes = DB.classes.filter(x => x.id !== id);
+    Object.values(DB.results).forEach(r => delete r[id]);
+    persist(); renderKelas(); toast('Kelas dihapus');
+  }
+});
+function openClassForm(id) {
+  const c = id ? getClass(id) : { jenjang: '', name: '', students: [] };
+  $('#modalCard').innerHTML = `<h2>${id ? 'Edit kelas' : 'Tambah kelas'}</h2>
+    <div class="row"><label class="fld"><span>Jenjang</span><input type="text" id="fJen" list="jenList" value="${esc(c.jenjang)}" placeholder="X / XI / XII" data-testid="kelas-form-jenjang"></label>
+    <label class="fld"><span>Nama kelas</span><input type="text" id="fName" value="${esc(c.name)}" placeholder="mis. X TKJ 1" data-testid="kelas-form-name"></label></div>
+    <datalist id="jenList"><option>X</option><option>XI</option><option>XII</option></datalist>
+    <label class="fld"><span>Daftar siswa (tempel dari Excel, satu nama per baris, urut nomor absen)</span>
+    <textarea id="fStud" rows="10" placeholder="Ahmad Fauzi&#10;Budi Santoso&#10;..." data-testid="kelas-form-students">${esc(c.students.join('\n'))}</textarea></label>
+    <p class="sub" id="fCount"></p>
+    ${id ? '<p class="note warn">Hasil scan tersimpan per nomor absen. Jika urutan nama diubah, hasil tetap mengikuti nomor.</p>' : ''}
+    <div class="mfoot"><button class="btn" id="fCancel" data-testid="kelas-form-cancel">Batal</button><button class="btn pri" id="fSave" data-testid="kelas-form-save">Simpan</button></div>`;
+  $('#modal').classList.remove('hidden');
+  const upd = () => { $('#fCount').textContent = parseNames($('#fStud').value).length + ' siswa terbaca'; };
+  $('#fStud').oninput = upd; upd();
+  $('#fCancel').onclick = closeModal;
+  $('#fSave').onclick = () => {
+    const jen = $('#fJen').value.trim().toUpperCase(), name = $('#fName').value.trim();
+    if (!jen || !name) return toast('Jenjang dan nama kelas wajib diisi', 'bad');
+    const students = parseNames($('#fStud').value);
+    if (id) Object.assign(c, { jenjang: jen, name, students });
+    else DB.classes.push({ id: newId(), jenjang: jen, name, students });
+    persist(); closeModal(); renderAll(); toast('Kelas disimpan', 'ok');
+  };
+  setTimeout(() => $('#fJen').focus(), 50);
+}
+function closeModal() { $('#modal').classList.add('hidden'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+/* === Tab Kunci Jawaban === */
+function renderKunci() {
+  if (!getExam(UI.keyExamId)) UI.keyExamId = DB.exams[0] ? DB.exams[0].id : null;
+  const exam = getExam(UI.keyExamId), jl = jenjangList();
+  if (!UI.keyJenjang || (jl.length && !jl.includes(UI.keyJenjang))) UI.keyJenjang = jl[0] || 'X';
+  const n = numQ(), L = letters();
+  let h = `<div class="panel"><h2>Ujian / Mata pelajaran</h2><p class="sub">Satu ujian bisa punya kunci berbeda untuk tiap jenjang.</p>
+    <div class="row"><label class="fld"><span>Nama ujian baru</span><input type="text" id="newExam" placeholder="mis. PAS Matematika Ganjil" data-testid="kunci-new-exam-input"></label>
+    <button class="btn pri" id="addExam" data-testid="kunci-add-exam-button">${ICON.plus}Tambah ujian</button></div>
+    <div class="cards" style="margin-top:14px">${DB.exams.map(e => `<div class="card ${e.id === UI.keyExamId ? 'sel' : ''}" data-testid="kunci-exam-card-${e.id}">
+      <div class="t">${esc(e.name)}</div><div class="m">Kunci: ${Object.keys(e.keys || {}).filter(j => e.keys[j]).map(esc).join(', ') || 'belum ada'}</div>
+      <div class="a"><button class="btn sm" data-act="sel" data-id="${e.id}" data-testid="kunci-select-exam-${e.id}">Pilih</button>
+      <button class="btn sm" data-act="ren" data-id="${e.id}">Ubah nama</button>
+      <button class="btn sm danger" data-act="del" data-id="${e.id}" data-testid="kunci-delete-exam-${e.id}">Hapus</button></div></div>`).join('')}</div></div>`;
+  if (exam) {
+    const key = (keyOf(exam, UI.keyJenjang) || '').padEnd(n, '-').slice(0, n);
+    h += `<div class="panel"><h2>Kunci: ${esc(exam.name)}</h2><p class="sub">${n} soal, pilihan ${L.split('').join('/')} (mengikuti template).</p>
+      <div class="row wrap">
+        <label class="fld" style="max-width:220px"><span>Jenjang</span><select id="kJen" data-testid="kunci-jenjang-select">${(jl.length ? jl : ['X', 'XI', 'XII']).map(j => `<option ${j === UI.keyJenjang ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select></label>
+        <button class="btn" data-act="scanKey" data-cam="1" data-testid="kunci-scan-camera-button">${ICON.cam}Scan lembar kunci (kamera)</button>
+        <button class="btn" data-act="scanKey" data-testid="kunci-scan-upload-button">${ICON.up}Scan lembar kunci (unggah)</button>
+      </div>
+      <label class="fld" style="margin-top:12px"><span>Tempel kunci (mis. "1. A 2. B 3. C", ke bawah/mendatar, atau "ABCDE…")</span>
+      <textarea id="kText" rows="4" data-testid="kunci-paste-textarea"></textarea></label>
+      <div class="row wrap" style="margin:10px 0 14px;align-items:center"><button class="btn pri" id="kApply" data-testid="kunci-apply-button">Terapkan teks</button>
+      <button class="btn danger" id="kClear" data-testid="kunci-clear-button">Kosongkan kunci</button>
+      <span class="sub" style="margin:0" id="kCount" data-testid="kunci-count"></span></div>
+      <div class="qgrid" id="kGrid">${Array.from({ length: n }, (_, q) => `<label class="qc"><span>${q + 1}</span><select data-q="${q}" data-testid="kunci-q-${q + 1}">
+        <option value="-">–</option>${L.split('').map(c => `<option ${key[q] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`).join('')}</div>
+      <p class="mono sub" style="margin-top:12px;word-break:break-all" id="kStr" data-testid="kunci-string">${esc(key)}</p></div>`;
+  }
+  $('#tab-kunci').innerHTML = h;
+  $('#addExam').onclick = () => {
+    const nm = $('#newExam').value.trim(); if (!nm) return toast('Isi nama ujian', 'bad');
+    const e = { id: newId(), name: nm, keys: {} }; DB.exams.push(e); UI.keyExamId = e.id; UI.examId = UI.examId || e.id;
+    saveUI(); persist(); renderKunci(); toast('Ujian ditambahkan', 'ok');
+  };
+  if (!exam) return;
+  const updCount = () => {
+    const k = keyOf(exam, UI.keyJenjang).padEnd(n, '-').slice(0, n);
+    $('#kCount').textContent = `Terisi ${k.replace(/-/g, '').length}/${n}`; $('#kStr').textContent = k;
+  };
+  const setKey = k => { exam.keys = exam.keys || {}; exam.keys[UI.keyJenjang] = k; persist(); };
+  updCount();
+  $('#kJen').onchange = () => { UI.keyJenjang = $('#kJen').value; saveUI(); renderKunci(); };
+  $('#kApply').onclick = () => {
+    const txt = $('#kText').value; if (!txt.trim()) return toast('Tempel teks kunci terlebih dahulu', 'bad');
+    setKey(parseKey(txt, n, L)); renderKunci(); toast('Kunci diterapkan — periksa daftar per nomor', 'ok');
+  };
+  $('#kClear').onclick = () => { if (confirm('Kosongkan kunci jenjang ' + UI.keyJenjang + '?')) { setKey(''); renderKunci(); } };
+  $('#kGrid').onchange = e => {
+    const q = +e.target.dataset.q, k = keyOf(exam, UI.keyJenjang).padEnd(n, '-').split('');
+    k[q] = e.target.value; setKey(k.join('').slice(0, n)); updCount();
+  };
+}
+$('#tab-kunci').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id, ex = getExam(id);
+  if (b.dataset.act === 'sel') { UI.keyExamId = id; saveUI(); renderKunci(); }
+  else if (b.dataset.act === 'ren') { const nm = prompt('Nama ujian:', ex.name); if (nm && nm.trim()) { ex.name = nm.trim(); persist(); renderKunci(); } }
+  else if (b.dataset.act === 'del') {
+    if (!confirm(`Hapus ujian ${ex.name} beserta kunci dan semua hasil scan-nya?`)) return;
+    DB.exams = DB.exams.filter(x => x.id !== id); delete DB.results[id]; persist(); renderKunci();
+  } else if (b.dataset.act === 'scanKey') startCapture('key', { examId: UI.keyExamId, jenjang: UI.keyJenjang }, !!b.dataset.cam);
+});
+
+/* === Tab Template === */
+function renderTemplate() {
+  const s = DB.settings.sens;
+  $('#tab-template').innerHTML = `<div class="panel"><h2>Template lembar jawaban</h2>
+    <p class="sub">Cukup dikalibrasi sekali oleh satu guru${CLOUD ? ' — tersimpan bersama untuk semua guru' : ''}.</p>
+    ${TPL ? `<div class="note info" data-testid="template-status">${TPL.builtin ? '<b>Memakai template bawaan</b> lembar SMK PGRI 3 Randudongkal — bisa langsung scan. Kalibrasi ulang hanya bila kotak biru di layar koreksi tidak pas. ' : 'Sudah dikalibrasi: '}${TPL.numQ} soal, tabel ${TPL.perTable.join('/')}, ${TPL.nc} pilihan.
+      ${TPL.by && !TPL.builtin ? 'Oleh ' + esc(TPL.by) + '. ' : ''}${TPL.at ? new Date(TPL.at).toLocaleString('id-ID') + '. ' : ''}Baseline lembar kosong: <b>${TPL.baseline ? 'ada' : 'belum'}</b>.</div>`
+      : '<div class="note warn" data-testid="template-status">Belum dikalibrasi. Siapkan foto lembar jawaban (sebaiknya kosong, difoto tegak lurus dan terang).</div>'}
+    <div class="row wrap" style="align-items:center">
+      <button class="btn pri" data-act="cal" data-testid="template-calibrate-upload">${ICON.up}Kalibrasi dari foto</button>
+      <button class="btn" data-act="cal" data-cam="1" data-testid="template-calibrate-camera">${ICON.cam}Kalibrasi dari kamera</button>
+      ${TPL ? `<button class="btn" data-act="base" data-testid="template-baseline-button">Ambil baseline lembar kosong</button>
+      ${TPL.baseline ? '<button class="btn danger" data-act="delbase" data-testid="template-delete-baseline">Hapus baseline</button>' : ''}` : ''}
+    </div></div>
+    <div class="panel"><h3>Sensitivitas bawaan</h3><p class="sub">Naikkan bila setengah silang (/) yang tipis tidak terbaca; turunkan bila kotak kosong ikut terbaca. Bisa juga diubah di layar koreksi.</p>
+      <label class="fld"><span>Sensitivitas: <b id="tSensV">${s}</b> (ambang ${(OMR.threshold(s) * 100).toFixed(1)}% piksel gelap)</span>
+      <input type="range" min="1" max="100" value="${s}" id="tSens" data-testid="template-sensitivity-slider"></label></div>
+    <div class="panel"><h3>Cara kalibrasi</h3><ol class="sub" style="padding-left:18px;line-height:1.7">
+      <li>4 <b>sudut patokan</b> harus membentuk <b>persegi panjang</b> di kertas dan sama setiap kali scan. Untuk lembar sekolah ini: 1 = kiri-atas tabel 1, 2 = kanan-atas tabel 3, 4 = kiri-bawah tabel 1, 3 = titik semu di bawah tabel 3 (perpotongan garis kanan tabel 3 dengan garis bawah tabel 1–2; gunakan garis bantu kuning).</li>
+      <li>Geser titik 1–4, lalu Luruskan. Hasil yang benar: semua garis tabel tegak lurus.</li>
+      <li>Isi jumlah soal, soal per tabel (mis. 15,15,10) dan jumlah pilihan.</li>
+      <li>Ketuk titik tengah: kotak A soal 1 → kotak terakhir (E) soal 1 → kotak A baris terakhir tabel 1 → kotak A baris pertama tabel 2, 3, dst.</li>
+      <li>Periksa kotak biru sudah tepat di atas tiap kotak. Titik bisa digeser. Simpan.</li>
+      <li>Opsional: jika foto kalibrasi adalah lembar kosong, centang "jadikan baseline" agar huruf tercetak tidak dikira jawaban.</li></ol></div>`;
+  $('#tSens').oninput = e => {
+    DB.settings.sens = +e.target.value; $('#tSensV').textContent = e.target.value; persist();
+  };
+}
+$('#tab-template').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'cal') startCapture('calib', {}, !!b.dataset.cam);
+  else if (b.dataset.act === 'base') startCapture('baseline', {}, false);
+  else if (b.dataset.act === 'delbase') { if (confirm('Hapus baseline?')) { TPL.baseline = null; saveTemplate(); renderTemplate(); } }
+});
+
+/* ---------- Ekspor ---------- */
+function tableRows(exam, cls, withAns) {
+  const key = keyOf(exam, cls.jenjang), n = numQ();
+  const head = ['No', 'Nama', 'Status', 'Benar', 'Salah', 'Nilai'];
+  if (withAns) for (let q = 1; q <= n; q++) head.push(String(q));
+  const rows = [head];
+  cls.students.forEach((nm, i) => {
+    const r = getRes(exam.id, cls.id, i), sc = r && key ? score(r.ans, key) : null;
+    const row = [i + 1, nm, ST_LABEL[statusOf(r)], sc ? sc.benar : '', sc ? sc.salah : '', sc ? sc.nilai : ''];
+    if (withAns) for (let q = 0; q < n; q++) row.push(r ? (r.ans[q] || '-') : '');
+    rows.push(row);
+  });
+  if (withAns && key) rows.push(['', 'KUNCI', '', '', '', '', ...key.padEnd(n, '-').slice(0, n).split('')]);
+  return rows;
+}
+async function copyTable(exam, cls) {
+  const dec = (1.5).toLocaleString().charAt(1);
+  const tsv = tableRows(exam, cls, UI.withAns).map(r => r.map(v => typeof v === 'number' ? String(v).replace('.', dec) : String(v)).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = tsv; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  toast('Tabel disalin — tempel (Ctrl+V) di Excel', 'ok');
+}
+const safeName = s => s.replace(/[\\/:*?"<>|[\]]/g, '_').slice(0, 80);
+async function exportXlsx(exam, classes) {
+  if (!classes.length) return toast('Belum ada kelas', 'bad');
+  try {
+    if (!window.XLSX) await loadScript(XLSX_URL);
+    const wb = XLSX.utils.book_new(), used = new Set();
+    classes.forEach(c => {
+      let nm = c.name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Kelas', k = 2;
+      while (used.has(nm)) nm = nm.slice(0, 28) + ' ' + k++;
+      used.add(nm);
+      const ws = XLSX.utils.aoa_to_sheet(tableRows(exam, c, UI.withAns));
+      ws['!cols'] = [{ wch: 5 }, { wch: 30 }, { wch: 10 }, { wch: 7 }, { wch: 7 }, { wch: 7 }];
+      XLSX.utils.book_append_sheet(wb, ws, nm);
+    });
+    XLSX.writeFile(wb, safeName(`${exam.name} - ${classes.length > 1 ? 'Semua kelas' : classes[0].name}`) + '.xlsx');
+    toast('File Excel diunduh', 'ok');
+  } catch (e) {
+    // Cadangan: CSV (pemisah titik koma, cocok untuk Excel lokal Indonesia)
+    const rows = [];
+    classes.forEach((c, ci) => tableRows(exam, c, UI.withAns).forEach((r, ri) => { if (ci && !ri) return; rows.push([ri ? c.name : 'Kelas', ...r]); }));
+    const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = safeName(`${exam.name} - ${classes.length > 1 ? 'Semua kelas' : classes[0].name}`) + '.csv';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('SheetJS gagal dimuat — diunduh sebagai CSV', 'bad');
+  }
+}
+
+/* ======================================================================
+   PEMINDAI: ambil foto -> geser 4 sudut -> luruskan -> baca -> koreksi
+   ====================================================================== */
+let S = null;  // sesi pemindaian aktif
+let pending = null;
+
+function startCapture(mode, ctx, cam) {
+  if (mode !== 'calib' && !TPL) { toast('Kalibrasi template lembar terlebih dahulu', 'bad'); return goTab('template'); }
+  if (mode === 'student') {
+    const exam = getExam(ctx.examId), cls = getClass(ctx.classId);
+    if (!exam || !cls) return toast('Pilih ujian dan kelas', 'bad');
+  }
+  pending = { mode, ctx };
+  const inp = cam ? $('#fileCam') : $('#fileUp');
+  inp.value = ''; inp.click();
+}
+['#fileCam', '#fileUp'].forEach(id => $(id).addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f || !pending) return;
+  try {
+    const src = await fileToCanvas(f);
+    S = { mode: pending.mode, ctx: pending.ctx, src, manual: new Set(), ans: [] };
+    openScanner(); stepCorners();
+  } catch (err) { toast(err.message, 'bad'); }
+}));
+
+// Muat gambar ke kanvas (diperkecil maks 2000 px agar ringan di HP)
+function fileToCanvas(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Gambar tidak bisa dibuka. Gunakan JPG/PNG.')); };
+    img.src = url;
+  });
+}
+
+function scanTitle() {
+  if (S.mode === 'student') { const c = getClass(S.ctx.classId); return `${S.ctx.idx + 1}. ${c.students[S.ctx.idx] || ''} — ${getExam(S.ctx.examId).name}`; }
+  return { key: 'Scan lembar kunci — jenjang ' + (S.ctx.jenjang || ''), calib: 'Kalibrasi template', baseline: 'Baseline lembar kosong' }[S.mode];
+}
+function openScanner() { $('#scanTitle').textContent = scanTitle(); $('#scan').classList.remove('hidden'); document.body.classList.add('noscroll'); }
+function closeScanner() { $('#scan').classList.add('hidden'); document.body.classList.remove('noscroll'); S = null; editor = null; }
+$('#scanClose').onclick = closeScanner;
+function setFoot(btns) {
+  $('#scanFoot').innerHTML = btns.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}" data-testid="${b.tid}">${b.html}</button>`).join('');
+  $$('#scanFoot button').forEach(el => el.onclick = () => btns[+el.dataset.i].fn());
+}
+
+/* --- Editor 4 sudut dengan kaca pembesar saat digeser --- */
+let editor = null;
+class CornerEditor {
+  constructor(canvas) {
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.drag = -1;
+    canvas.addEventListener('pointerdown', e => this.down(e));
+    canvas.addEventListener('pointermove', e => this.move(e));
+    ['pointerup', 'pointercancel'].forEach(t => canvas.addEventListener(t, () => { this.drag = -1; this.draw(); }));
+  }
+  set(src, norm) { this.src = src; this.pts = norm.map(([u, v]) => [u * src.width, v * src.height]); this.layout(); }
+  layout() {
+    const wrapW = this.c.parentElement.clientWidth, maxH = Math.max(280, window.innerHeight - 230);
+    this.k = Math.min(wrapW / this.src.width, maxH / this.src.height);
+    this.dpr = window.devicePixelRatio || 1;
+    const w = this.src.width * this.k, h = this.src.height * this.k;
+    this.c.style.width = w + 'px'; this.c.style.height = h + 'px';
+    this.c.width = Math.round(w * this.dpr); this.c.height = Math.round(h * this.dpr);
+    this.draw();
+  }
+  toImg(e) { const r = this.c.getBoundingClientRect(); return [(e.clientX - r.left) / this.k, (e.clientY - r.top) / this.k]; }
+  down(e) {
+    const p = this.toImg(e); let best = -1, bd = Infinity;
+    this.pts.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = i; } });
+    if (bd * this.k > 70) return;
+    this.drag = best; this.off = [this.pts[best][0] - p[0], this.pts[best][1] - p[1]];
+    this.c.setPointerCapture(e.pointerId); e.preventDefault(); this.draw();
+  }
+  move(e) {
+    if (this.drag < 0) return;
+    const p = this.toImg(e);
+    this.pts[this.drag] = [clamp(p[0] + this.off[0], 0, this.src.width), clamp(p[1] + this.off[1], 0, this.src.height)];
+    this.draw();
+  }
+  norm() { return this.pts.map(([x, y]) => [x / this.src.width, y / this.src.height]); }
+  draw() {
+    const x = this.ctx, k = this.k, d = this.dpr;
+    x.setTransform(k * d, 0, 0, k * d, 0, 0);
+    x.drawImage(this.src, 0, 0);
+    x.setTransform(d, 0, 0, d, 0, 0);
+    const P = this.pts.map(([a, b]) => [a * k, b * k]);
+    // garis bantu: perpanjangan tiap sisi agar mudah disejajarkan dengan garis tabel
+    x.strokeStyle = 'rgba(255,214,10,.55)'; x.lineWidth = 1; x.setLineDash([6, 5]);
+    for (let i = 0; i < 4; i++) {
+      const a = P[i], b = P[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1];
+      x.beginPath(); x.moveTo(a[0] - dx * 3, a[1] - dy * 3); x.lineTo(b[0] + dx * 3, b[1] + dy * 3); x.stroke();
+    }
+    x.setLineDash([]);
+    x.fillStyle = 'rgba(47,162,127,.12)'; x.strokeStyle = '#2fa27f'; x.lineWidth = 2;
+    x.beginPath(); P.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill(); x.stroke();
+    P.forEach((p, i) => {
+      x.beginPath(); x.arc(p[0], p[1], 15, 0, 7); x.fillStyle = i === this.drag ? 'rgba(37,99,235,.55)' : 'rgba(15,23,38,.55)'; x.fill();
+      x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke();
+      x.beginPath(); x.moveTo(p[0] - 5, p[1]); x.lineTo(p[0] + 5, p[1]); x.moveTo(p[0], p[1] - 5); x.lineTo(p[0], p[1] + 5); x.stroke();
+      x.fillStyle = '#fff'; x.font = 'bold 12px sans-serif'; x.fillText(String(i + 1), p[0] + 17, p[1] - 10);
+    });
+    if (this.drag >= 0) {  // kaca pembesar
+      const [px, py] = this.pts[this.drag], R = 64, z = 3 * k;
+      const cw = this.c.width / d, lx = (px * k < cw / 2) ? cw - R - 10 : R + 10, ly = R + 10;
+      x.save(); x.beginPath(); x.arc(lx, ly, R, 0, 7); x.clip();
+      x.fillStyle = '#000'; x.fillRect(lx - R, ly - R, 2 * R, 2 * R);
+      x.drawImage(this.src, px - R / z, py - R / z, 2 * R / z, 2 * R / z, lx - R, ly - R, 2 * R, 2 * R);
+      x.restore();
+      x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(lx, ly, R, 0, 7); x.stroke();
+      x.strokeStyle = '#ff3b3b'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(lx - 14, ly); x.lineTo(lx + 14, ly); x.moveTo(lx, ly - 14); x.lineTo(lx, ly + 14); x.stroke();
+    }
+  }
+}
+const lastCorners = () => JSON.parse(localStorage.getItem('omr_corners') || 'null') || (TPL && TPL.corners) || DEFAULT_CORNERS;
+window.addEventListener('resize', () => { if (editor && $('#ceCanvas')) editor.layout(); });
+
+function stepCorners() {
+  $('#scanBody').innerHTML = `<p class="hint">Putar 90° bila foto miring. Geser <b>1</b> ke sudut kiri-atas tabel 1, <b>2</b> ke sudut kanan-atas tabel 3, <b>4</b> ke sudut kiri-bawah tabel 1. Titik <b>3</b>: garis 2–3 menempel garis kanan tabel 3 dan garis 3–4 menempel garis bawah tabel 1–2 (gunakan garis kuning putus-putus). Keempat titik harus membentuk persegi panjang di kertas.</p>
+    <div class="ce-wrap"><canvas id="ceCanvas" data-testid="corner-editor-canvas"></canvas></div>`;
+  editor = new CornerEditor($('#ceCanvas'));
+  editor.set(S.src, lastCorners());
+  setFoot([
+    { html: ICON.rot + 'Putar 90°', tid: 'corner-rotate-button', fn: rotateSrc },
+    { html: 'Atur ulang titik', tid: 'corner-reset-button', fn: () => editor.set(S.src, DEFAULT_CORNERS) },
+    { html: 'Luruskan &amp; baca', cls: 'pri', tid: 'corner-next-button', fn: doWarp }
+  ]);
+}
+function rotateSrc() {
+  const s = S.src, c = document.createElement('canvas');
+  c.width = s.height; c.height = s.width;
+  const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(s, 0, 0);
+  S.src = c; editor.set(c, editor.norm());
+}
+
+// Luruskan ke kanvas lebar 1000 px lalu lanjut sesuai mode
+function doWarp() {
+  const pts = editor.pts;
+  localStorage.setItem('omr_corners', JSON.stringify(editor.norm()));
+  S.corners = editor.norm();
+  let H;
+  if (S.mode === 'calib') {
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const w = (d(pts[0], pts[1]) + d(pts[3], pts[2])) / 2, h = (d(pts[0], pts[3]) + d(pts[1], pts[2])) / 2;
+    H = clamp(Math.round(1000 * h / w), 200, 3000);
+  } else H = TPL.H;
+  $('#scanFoot').innerHTML = '<span class="hint">Memproses…</span>';
+  setTimeout(() => {
+    try {
+      const img = S.src.getContext('2d').getImageData(0, 0, S.src.width, S.src.height);
+      S.W = 1000; S.H = H;
+      S.warped = OMR.warp(img, pts, 1000, H);
+      S.bin = OMR.binarize(S.warped);
+      if (S.mode === 'calib') return stepCalib();
+      S.ratios = OMR.measure(S.bin, 1000, H, TPL);
+      if (S.mode === 'baseline') return stepBaseline();
+      stepReview();
+    } catch (e) { toast('Gagal memproses: ' + e.message, 'bad'); stepCorners(); }
+  }, 30);
+}
+
+// Gambar foto yang sudah diluruskan + kotak template
+function paintWarped(canvas, extra) {
+  canvas.width = S.W; canvas.height = S.H;
+  const x = canvas.getContext('2d');
+  x.putImageData(new ImageData(S.warped.data, S.W, S.H), 0, 0);
+  if (extra) extra(x);
+  return x;
+}
+function strokeBox(x, b, color, lw) { x.strokeStyle = color; x.lineWidth = lw; x.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h); }
+
+/* --- Kalibrasi: klik titik-titik acuan --- */
+function calLabels() {
+  const pt = S.cal.perTable, last = LETTERS[S.cal.nc - 1] || 'E';
+  const arr = ['kotak A soal 1', `kotak ${last} soal 1 (pilihan terakhir)`, `kotak A soal ${pt[0]} (baris terakhir tabel 1)`];
+  let q = pt[0];
+  for (let t = 1; t < pt.length; t++) { arr.push(`kotak A soal ${q + 1} (baris pertama tabel ${t + 1})`); q += pt[t]; }
+  return arr;
+}
+function calTpl() {
+  const p = S.cal.pts;
+  return { numQ: S.cal.numQ, perTable: S.cal.perTable, nc: S.cal.nc, W: 1000, H: S.H, pts: { a1: p[0], cLast: p[1], rLast: p[2], starts: p.slice(3) } };
+}
+function calValid() {
+  const c = S.cal, sum = c.perTable.reduce((a, b) => a + b, 0);
+  if (!(c.nc >= 2 && c.nc <= 5)) return 'Jumlah pilihan harus 2–5.';
+  if (!c.perTable.length || c.perTable.some(v => !(v >= 1))) return 'Isi soal per tabel, mis. 15,15,10.';
+  if (c.perTable[0] < 2) return 'Tabel pertama minimal 2 baris.';
+  if (sum !== c.numQ) return `Jumlah soal per tabel (${sum}) tidak sama dengan jumlah soal (${c.numQ}).`;
+  return '';
+}
+function stepCalib() {
+  if (!S.cal) {
+    const t = TPL || { numQ: 40, perTable: [15, 15, 10], nc: 5 };
+    let pts = [];
+    if (TPL && TPL.pts) { const k = S.H / TPL.H, f = p => [p[0], p[1] * k]; pts = [TPL.pts.a1, TPL.pts.cLast, TPL.pts.rLast, ...TPL.pts.starts].map(f); }
+    S.cal = { numQ: t.numQ, perTable: t.perTable.slice(), nc: t.nc, pts, drag: -1 };
+  }
+  const c = S.cal;
+  $('#scanBody').innerHTML = `<div class="row wrap" style="max-width:820px;margin:0 auto">
+      <label class="fld"><span>Jumlah soal</span><input type="number" id="cN" min="1" max="200" value="${c.numQ}" data-testid="calib-numq-input"></label>
+      <label class="fld"><span>Soal per tabel</span><input type="text" id="cPT" value="${c.perTable.join(',')}" data-testid="calib-pertable-input"></label>
+      <label class="fld"><span>Jumlah pilihan</span><input type="number" id="cNC" min="2" max="5" value="${c.nc}" data-testid="calib-nc-input"></label>
+    </div>
+    <div style="max-width:820px;margin:0 auto"><div class="cal-prompt" id="cPrompt" data-testid="calib-prompt"></div>
+    <p class="hint">Ketuk titik tengah kotak sesuai petunjuk. Titik yang sudah ada bisa digeser. Kotak biru = posisi kotak yang akan dibaca.</p></div>
+    <canvas class="cal-canvas" id="cCanvas" data-testid="calib-canvas"></canvas>
+    <div style="max-width:820px;margin:10px auto 0"><label class="chk"><input type="checkbox" id="cBase" data-testid="calib-baseline-checkbox">Foto ini lembar kosong — jadikan baseline (mengurangi huruf/garis tercetak)</label></div>`;
+  const readForm = () => {
+    c.numQ = parseInt($('#cN').value) || 0; c.nc = parseInt($('#cNC').value) || 0;
+    c.perTable = $('#cPT').value.split(/[,;\s/]+/).filter(Boolean).map(Number);
+    c.pts = c.pts.slice(0, c.perTable.length + 2); drawCalib();
+  };
+  ['#cN', '#cPT', '#cNC'].forEach(id => $(id).oninput = readForm);
+  const cv = $('#cCanvas');
+  const pos = e => { const r = cv.getBoundingClientRect(), k = cv.width / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k, k]; };
+  cv.onpointerdown = e => {
+    const [x, y, k] = pos(e), need = c.perTable.length + 2;
+    let best = -1, bd = Infinity;
+    c.pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0 && bd < 22 * k) c.drag = best;
+    else if (c.pts.length < need) { c.pts.push([x, y]); c.drag = c.pts.length - 1; }
+    else return;
+    cv.setPointerCapture(e.pointerId); e.preventDefault(); drawCalib();
+  };
+  cv.onpointermove = e => { if (c.drag < 0) return; const [x, y] = pos(e); c.pts[c.drag] = [clamp(x, 0, S.W), clamp(y, 0, S.H)]; drawCalib(); };
+  cv.onpointerup = cv.onpointercancel = () => { c.drag = -1; };
+  setFoot([
+    { html: 'Ulangi sudut', tid: 'calib-back-button', fn: stepCorners },
+    { html: 'Hapus titik terakhir', tid: 'calib-undo-button', fn: () => { c.pts.pop(); drawCalib(); } },
+    { html: 'Reset titik', tid: 'calib-reset-button', fn: () => { c.pts = []; drawCalib(); } },
+    { html: 'Simpan template', cls: 'pri', tid: 'calib-save-button', fn: saveCalib }
+  ]);
+  drawCalib();
+}
+function drawCalib() {
+  const c = S.cal, labels = calLabels(), err = calValid(), pr = $('#cPrompt');
+  const x = paintWarped($('#cCanvas'));
+  const done = c.pts.length >= labels.length;
+  pr.classList.toggle('done', done && !err);
+  pr.textContent = err || (done ? 'Semua titik terpasang. Periksa kotak biru, lalu Simpan template.' : `Titik ${c.pts.length + 1}/${labels.length}: ketuk titik tengah ${labels[c.pts.length]}`);
+  if (done && !err) OMR.boxes(calTpl()).forEach((row, q) => row.forEach(b => strokeBox(x, b, 'rgba(37,99,235,.9)', 2)));
+  c.pts.forEach((p, i) => {
+    x.beginPath(); x.arc(p[0], p[1], 7, 0, 7); x.fillStyle = '#2563eb'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke();
+    x.font = 'bold 18px sans-serif'; x.fillStyle = '#2563eb'; x.fillText(String(i + 1), p[0] + 10, p[1] - 8);
+  });
+}
+function saveCalib() {
+  const err = calValid(); if (err) return toast(err, 'bad');
+  if (S.cal.pts.length < S.cal.perTable.length + 2) return toast('Titik kalibrasi belum lengkap', 'bad');
+  const t = calTpl();
+  t.corners = S.corners; t.by = EMAIL || 'lokal'; t.at = Date.now();
+  t.baseline = $('#cBase').checked ? roundRatios(OMR.measure(S.bin, S.W, S.H, t)) : null;
+  t.pts = { a1: rp(t.pts.a1), cLast: rp(t.pts.cLast), rLast: rp(t.pts.rLast), starts: t.pts.starts.map(rp) };
+  TPL = t; saveTemplate(); closeScanner(); renderAll();
+  toast('Template tersimpan' + (t.baseline ? ' (dengan baseline)' : ''), 'ok');
+}
+const rp = p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
+const roundRatios = r => r.map(row => row.map(v => Math.round(v * 1000) / 1000));
+
+/* --- Baseline dari foto lembar kosong --- */
+function stepBaseline() {
+  $('#scanBody').innerHTML = `<p class="hint">Pastikan kotak biru tepat di atas kotak jawaban pada lembar kosong ini.</p><div class="rev" style="grid-template-columns:1fr"><canvas id="bCanvas" style="max-width:820px;margin:0 auto"></canvas></div>`;
+  paintWarped($('#bCanvas'), x => OMR.boxes(TPL).forEach(row => row.forEach(b => strokeBox(x, b, 'rgba(37,99,235,.9)', 2))));
+  setFoot([
+    { html: 'Ulangi sudut', tid: 'baseline-back-button', fn: stepCorners },
+    { html: 'Simpan baseline', cls: 'pri', tid: 'baseline-save-button', fn: () => { TPL.baseline = roundRatios(S.ratios); saveTemplate(); closeScanner(); renderAll(); toast('Baseline tersimpan', 'ok'); } }
+  ]);
+}
+
+/* --- Layar koreksi --- */
+function recompute() {
+  S.dec = OMR.decide(S.ratios, TPL.baseline, OMR.threshold(DB.settings.sens), letters());
+  S.dec.forEach((d, q) => { if (!S.manual.has(q)) S.ans[q] = d.ch; });
+}
+function reviewKey() {
+  if (S.mode !== 'student') return '';
+  return keyOf(getExam(S.ctx.examId), getClass(S.ctx.classId).jenjang);
+}
+// Buka koreksi tanpa foto (hasil tersimpan / input manual)
+function openReviewOnly(ctx) {
+  if (!getExam(ctx.examId) || !getClass(ctx.classId)) return;
+  const r = getRes(ctx.examId, ctx.classId, ctx.idx);
+  S = { mode: 'student', ctx, manual: new Set(), ans: (r ? r.ans : '').padEnd(numQ(), '-').slice(0, numQ()).split(''), warped: null, ratios: null };
+  openScanner(); stepReview();
+}
+function stepReview() {
+  const n = numQ(), L = letters(), key = reviewKey();
+  if (S.ratios) recompute();
+  const opts = ['-', ...L.split(''), '*'];
+  $('#scanBody').innerHTML = `<div class="rev">
+    <div>${S.warped ? `<canvas id="rCanvas" data-testid="review-canvas"></canvas><p class="hint">Ketuk kotak di gambar untuk memilih/menghapus jawaban. <b style="color:#4ade80">Hijau</b> = terbaca, <b style="color:#ff6b6b">merah</b> = ganda/ragu, biru tipis = posisi kotak.</p>`
+      : `<div class="note info" style="background:#18243a;color:#b9c4d6">Foto siswa tidak disimpan. Koreksi jawaban langsung di daftar per nomor, atau scan ulang.</div>`}</div>
+    <div>
+      ${S.ratios ? `<label class="fld"><span>Sensitivitas: <b id="sensV">${DB.settings.sens}</b></span><input type="range" id="sens" min="1" max="100" value="${DB.settings.sens}" data-testid="review-sensitivity-slider"></label>` : ''}
+      <div class="sum" id="rSum" data-testid="review-summary"></div>
+      ${key || S.mode !== 'student' ? '' : '<p class="hint">Kunci untuk jenjang ini belum diisi — nilai belum dihitung.</p>'}
+      <div class="qgrid" id="rGrid">${Array.from({ length: n }, (_, q) => `<label class="qc" id="qc${q}"><span>${q + 1}</span><select data-q="${q}" data-testid="review-q-${q + 1}">${opts.map(o => `<option value="${o}">${o === '-' ? '–' : o === '*' ? 'Ganda' : o}</option>`).join('')}</select></label>`).join('')}</div>
+    </div></div>`;
+  for (let q = 0; q < n; q++) updCell(q);
+  updSum(); drawReview();
+  $('#rGrid').onchange = e => { const q = +e.target.dataset.q; S.ans[q] = e.target.value; S.manual.add(q); updCell(q); updSum(); drawReview(); };
+  const sl = $('#sens');
+  if (sl) sl.oninput = () => {
+    DB.settings.sens = +sl.value; $('#sensV').textContent = sl.value;
+    recompute(); for (let q = 0; q < n; q++) updCell(q); updSum(); drawReview();
+  };
+  const cv = $('#rCanvas');
+  if (cv) cv.onclick = e => {
+    const r = cv.getBoundingClientRect(), k = cv.width / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
+    OMR.boxes(TPL).forEach((row, q) => row.forEach((b, c) => {
+      if (Math.abs(x - b.x) <= b.w / 2 + 3 && Math.abs(y - b.y) <= b.h / 2 + 3) {
+        S.ans[q] = S.ans[q] === L[c] ? '-' : L[c]; S.manual.add(q); updCell(q); updSum(); drawReview();
+      }
+    }));
+  };
+  const existing = S.mode === 'student' && getRes(S.ctx.examId, S.ctx.classId, S.ctx.idx);
+  const foot = [];
+  if (S.src) foot.push({ html: 'Ulangi sudut', tid: 'review-back-button', fn: stepCorners });
+  if (existing) foot.push({ html: 'Hapus hasil', cls: 'danger', tid: 'review-delete-button', fn: () => { if (confirm('Hapus hasil scan siswa ini?')) { setRes(S.ctx.examId, S.ctx.classId, S.ctx.idx, null); persist(); closeScanner(); renderAll(); } } });
+  foot.push({ html: 'Batal', tid: 'review-cancel-button', fn: closeScanner });
+  foot.push({ html: S.mode === 'key' ? 'Simpan sebagai kunci' : 'Simpan', cls: 'pri', tid: 'review-save-button', fn: saveReview });
+  setFoot(foot);
+}
+function updCell(q) {
+  const el = $('#qc' + q); if (!el) return;
+  const a = S.ans[q] || '-', key = reviewKey();
+  el.querySelector('select').value = a;
+  el.className = 'qc' + (a === '*' ? ' dbl' : key && /[A-E]/.test(key[q] || '') ? (a === key[q] ? ' ok' : ' wrong') : '') + (S.manual.has(q) ? ' man' : '');
+}
+function updSum() {
+  const a = S.ans.join(''), key = reviewKey();
+  let h = `<div>Ganda <b data-testid="review-double-count">${(a.match(/\*/g) || []).length}</b></div><div>Kosong <b>${(a.match(/-/g) || []).length}</b></div>`;
+  if (key) { const s = score(a, key); h += `<div>Benar <b data-testid="review-correct">${s.benar}</b></div><div>Salah <b>${s.salah}</b></div><div>Nilai <b data-testid="review-score">${fmtNum(s.nilai)}</b></div>`; }
+  $('#rSum').innerHTML = h;
+}
+function drawReview() {
+  const cv = $('#rCanvas'); if (!cv) return;
+  const L = letters();
+  paintWarped(cv, x => {
+    OMR.boxes(TPL).forEach((row, q) => {
+      row.forEach(b => strokeBox(x, b, 'rgba(37,99,235,.35)', 1));
+      const a = S.ans[q], c = L.indexOf(a);
+      if (c >= 0) strokeBox(x, row[c], '#16a34a', 4);
+      else if (a === '*') {
+        const m = S.dec && S.dec[q].marked.length && !S.manual.has(q) ? S.dec[q].marked : row.map((_, i) => i);
+        m.forEach(i => strokeBox(x, row[i], '#dc2626', 4));
+      }
+      x.font = 'bold 14px sans-serif'; x.fillStyle = a === '*' ? '#dc2626' : '#1e3a8a';
+      x.fillText(String(q + 1), row[0].x - row[0].w * 1.6, row[0].y + 5);
+    });
+  });
+}
+function saveReview() {
+  const n = numQ(), str = S.ans.join('').padEnd(n, '-').slice(0, n);
+  if (S.mode === 'student') {
+    setRes(S.ctx.examId, S.ctx.classId, S.ctx.idx, { ans: str, t: Date.now() });
+    persist(); closeScanner(); renderAll();
+    toast(str.includes('*') ? 'Tersimpan — ada jawaban ganda (Perlu cek)' : 'Tersimpan', str.includes('*') ? '' : 'ok');
+  } else if (S.mode === 'key') {
+    const ex = getExam(S.ctx.examId); ex.keys = ex.keys || {};
+    ex.keys[S.ctx.jenjang] = str.replace(/\*/g, '-');
+    persist(); closeScanner(); renderAll();
+    toast(str.includes('*') ? 'Kunci disimpan; nomor ganda dikosongkan — periksa kembali' : 'Kunci disimpan', 'ok');
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
