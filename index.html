@@ -397,6 +397,497 @@ const OMR = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = OMR;
 </script>
+<script id="omr-auto">
+/* ======================================================================
+   DETEKSI OTOMATIS LEMBAR (tanpa geser sudut)
+   Mencari 3 tabel jawaban (15, 15, 10 baris) -> arah foto (putar 90/180/270),
+   kemiringan, dan 4 sudut patokan. Fungsi murni, tanpa DOM.
+   detect(imageData) -> { ok, k, corners, score, why }
+     k       = jumlah putaran 90 derajat searah jarum jam yang harus dikenakan pada foto
+     corners = 4 titik (0..1) pada foto yang SUDAH diputar k kali:
+               [kiri-atas T1, kanan-atas T3, kanan-bawah (titik semu), kiri-bawah T1]
+   ====================================================================== */
+const AUTO = (() => {
+  const RAD = Math.PI / 180;
+  let GAP = 2, TB = 0.13, NEED = 0.35, MINHIT = 0.36, RMSMAX = 0;
+
+  // Foto RGBA -> abu-abu, diperkecil (sisi terpanjang <= maxSide)
+  function grayDown(img, maxSide) {
+    const W = img.width, H = img.height, sc = Math.min(1, maxSide / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * sc)), h = Math.max(1, Math.round(H * sc));
+    const g = new Float32Array(w * h), n = new Float32Array(w * h), d = img.data;
+    for (let y = 0; y < H; y++) {
+      const oy = Math.min(h - 1, (y * h / H) | 0) * w;
+      for (let x = 0; x < W; x++) {
+        const o = oy + Math.min(w - 1, (x * w / W) | 0), i = (y * W + x) * 4;
+        g[o] += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n[o]++;
+      }
+    }
+    for (let i = 0; i < g.length; i++) g[i] = n[i] ? g[i] / n[i] : 255;
+    return { g, w, h };
+  }
+
+  // Binarisasi adaptif (Bradley) pada abu-abu -> 1 = gelap
+  function binG(g, w, h, t) {
+    const S = w + 1, I = new Float64Array(S * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) { row += g[y * w + x]; I[(y + 1) * S + x + 1] = I[y * S + x + 1] + row; }
+    }
+    const half = Math.max(5, Math.round(Math.max(w, h) / 80)), bin = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const y1 = Math.max(0, y - half), y2 = Math.min(h - 1, y + half);
+      for (let x = 0; x < w; x++) {
+        const x1 = Math.max(0, x - half), x2 = Math.min(w - 1, x + half), cnt = (x2 - x1 + 1) * (y2 - y1 + 1);
+        const sum = I[(y2 + 1) * S + x2 + 1] - I[y1 * S + x2 + 1] - I[(y2 + 1) * S + x1] + I[y1 * S + x1];
+        bin[y * w + x] = g[y * w + x] * cnt < sum * (1 - t) ? 1 : 0;
+      }
+    }
+    return bin;
+  }
+
+  // Sudut kemiringan garis dominan (-45..45 derajat): garis tabel paling "tajam" pada proyeksi
+  function estimateAngle(bin, w, h) {
+    let tot = 0; for (let i = 0; i < bin.length; i++) tot += bin[i];
+    const step = Math.max(1, Math.floor(tot / 120000)), xs = [], ys = [];
+    let c = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (bin[y * w + x] && (c++ % step) === 0) { xs.push(x); ys.push(y); }
+    const off = w + h, n1 = new Int32Array(2 * off + 4), n2 = new Int32Array(2 * off + 4);
+    const sharp = deg => {
+      const co = Math.cos(deg * RAD), si = Math.sin(deg * RAD);
+      n1.fill(0); n2.fill(0);
+      for (let i = 0; i < xs.length; i++) {
+        n1[Math.round(-xs[i] * si + ys[i] * co) + off]++;
+        n2[Math.round(xs[i] * co + ys[i] * si) + off]++;
+      }
+      let t = 0; for (let i = 0; i < n1.length; i++) t += n1[i] * n1[i] + n2[i] * n2[i];
+      return t;
+    };
+    let best = 0, bs = -1;
+    for (let a = -45; a < 45; a += 1) { const s = sharp(a); if (s > bs) { bs = s; best = a; } }
+    let fb = best; bs = -1;
+    for (let a = best - 1; a <= best + 1.0001; a += 0.1) { const s = sharp(a); if (s > bs) { bs = s; fb = a; } }
+    return fb;
+  }
+
+  // Putar abu-abu sebesar -deg (meluruskan). map(X,Y) mengembalikan koordinat asal.
+  function deskew(g, w, h, deg) {
+    const co = Math.cos(deg * RAD), si = Math.sin(deg * RAD);
+    const W = Math.ceil(w * Math.abs(co) + h * Math.abs(si)), H = Math.ceil(w * Math.abs(si) + h * Math.abs(co));
+    let mean = 0; for (let i = 0; i < g.length; i += 7) mean += g[i]; mean /= Math.ceil(g.length / 7);
+    const out = new Float32Array(W * H), cx = w / 2, cy = h / 2, cX = W / 2, cY = H / 2;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x + 0.5 - cX, dy = y + 0.5 - cY;
+        const sx = co * dx - si * dy + cx - 0.5, sy = si * dx + co * dy + cy - 0.5;
+        if (sx < 0 || sy < 0 || sx > w - 1 || sy > h - 1) { out[y * W + x] = mean; continue; }
+        const x0 = sx | 0, y0 = sy | 0, x1 = Math.min(x0 + 1, w - 1), y1 = Math.min(y0 + 1, h - 1), fx = sx - x0, fy = sy - y0;
+        out[y * W + x] = (g[y0 * w + x0] * (1 - fx) + g[y0 * w + x1] * fx) * (1 - fy) + (g[y1 * w + x0] * (1 - fx) + g[y1 * w + x1] * fx) * fy;
+      }
+    }
+    return { g: out, w: W, h: H, map: (X, Y) => { const dx = X - cX, dy = Y - cY; return [co * dx - si * dy + cx, si * dx + co * dy + cy]; } };
+  }
+
+  // Pelebaran 3x3
+  function dilate(b, w, h) {
+    const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; t[i] = b[i] | (x > 0 ? b[i - 1] : 0) | (x < w - 1 ? b[i + 1] : 0);
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; o[i] = t[i] | (y > 0 ? t[i - w] : 0) | (y < h - 1 ? t[i + w] : 0);
+    }
+    return o;
+  }
+
+  // Komponen terhubung (8 arah) -> label + statistik
+  function label(m, w, h) {
+    const L = new Int32Array(w * h), comps = [], st = new Int32Array(w * h);
+    for (let s = 0; s < w * h; s++) {
+      if (!m[s] || L[s]) continue;
+      const id = comps.length + 1, c = { id, n: 0, x0: w, y0: h, x1: 0, y1: 0 };
+      let sp = 0; st[sp++] = s; L[s] = id;
+      while (sp) {
+        const p = st[--sp], x = p % w, y = (p / w) | 0;
+        c.n++; if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x; if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const q = ny * w + nx; if (m[q] && !L[q]) { L[q] = id; st[sp++] = q; }
+        }
+      }
+      comps.push(c);
+    }
+    return { L, comps };
+  }
+
+  // Rapikan kotak komponen: buang "ekor" (bayangan/coretan yang menempel). Batas atas/bawah = baris garis
+  // terluar (jumlah piksel >= separuh baris terpadat), batas kiri/kanan = kolom garis terluar.
+  function trimBox(L, w, c) {
+    const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1, rows = new Int32Array(bh), cols = new Int32Array(bw);
+    for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) if (L[y * w + x] === c.id) { rows[y - c.y0]++; cols[x - c.x0]++; }
+    const nth = (a, n) => { const t = [...a].sort((p, q) => q - p); return t[Math.min(n, t.length - 1)]; };
+    const mr = nth(rows, 7), mc = nth(cols, 7);   // acuan tahan coretan: ~17 garis mendatar, ~7 garis tegak
+    let y0 = 0, y1 = bh - 1, x0 = 0, x1 = bw - 1;
+    while (y0 < bh && rows[y0] < 0.5 * mr) y0++;
+    while (y1 > y0 && rows[y1] < 0.5 * mr) y1--;
+    while (x0 < bw && cols[x0] < 0.5 * mc) x0++;
+    while (x1 > x0 && cols[x1] < 0.5 * mc) x1--;
+    c.raw = [c.x0, c.y0, c.x1, c.y1];
+    c.x1 = c.x0 + x1; c.y1 = c.y0 + y1; c.x0 += x0; c.y0 += y0;
+  }
+
+  // Putar array 90 derajat searah jarum jam: (x,y) -> (h-1-y, x)
+  function rot90(a, w, h, Type) {
+    const o = new Type(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + (h - 1 - y)] = a[y * w + x];
+    return { a: o, w: h, h: w };
+  }
+  const rotBox = (b, h) => [h - 1 - b[3], b[0], h - 1 - b[1], b[2]];  // bbox inklusif, h = tinggi sebelum diputar
+
+  // Seberapa mirip 3 kotak (urut dari kiri) dengan susunan lembar: lebar sama, T1=T2, T3 lebih pendek, atas sejajar
+  function scoreTriple(b) {
+    const w = b.map(q => q[2] - q[0] + 1), h = b.map(q => q[3] - q[1] + 1), wm = (w[0] + w[1] + w[2]) / 3;
+    const g1 = b[1][0] - b[0][2], g2 = b[2][0] - b[1][2];
+    if (g1 < 0 || g2 < 0 || g1 > wm || g2 > wm) return 9;
+    let s = 0;
+    s += (Math.max(...w) - Math.min(...w)) / wm;
+    s += Math.abs(h[0] - h[1]) / h[0];
+    s += Math.abs(h[2] / h[0] - 11 / 16) * 2;
+    s += (Math.abs(b[1][1] - b[0][1]) + Math.abs(b[2][1] - b[0][1])) / h[0] * 2;
+    s += Math.abs(g1 - g2) / wm;
+    return s;
+  }
+
+  // Garis lurus dengan pembuangan data pencilan: v = a*u + b
+  function fitLine(pts) {
+    let P = pts, a = 0, b = 0, rms = 0;
+    for (let it = 0; it < 5 && P.length >= 8; it++) {
+      let su = 0, sv = 0, suu = 0, suv = 0; const n = P.length;
+      for (const [u, v] of P) { su += u; sv += v; suu += u * u; suv += u * v; }
+      const den = n * suu - su * su; if (Math.abs(den) < 1e-9) break;
+      a = (n * suv - su * sv) / den; b = (sv - a * su) / n;
+      const res = P.map(([u, v]) => Math.abs(v - a * u - b)), srt = [...res].sort((p, q) => p - q);
+      const thr = Math.max(1.2, 2.5 * srt[srt.length >> 1]);
+      rms = Math.sqrt(res.reduce((s, r) => s + r * r, 0) / n);
+      const P2 = P.filter((_, i) => res[i] <= thr);
+      if (P2.length === P.length || P2.length < 8) break;
+      P = P2; rms = Math.sqrt(P2.reduce((s, [u, v]) => s + (v - a * u - b) ** 2, 0) / P2.length);
+    }
+    return { a, b, n: P.length, rms };
+  }
+  // Perpotongan garis mendatar y = h.a*x + h.b dan garis tegak x = v.a*y + v.b
+  function meet(h, v) {
+    const x = (v.a * h.b + v.b) / (1 - v.a * h.a), y = h.a * x + h.b;
+    return [x, y];
+  }
+
+  // Homografi 4 titik (src -> dst), mengembalikan 9 angka
+  function homog(src, dst) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+    }
+    const n = 8, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]]; const v = M[c][c]; if (Math.abs(v) < 1e-12) return null;
+      for (let r = 0; r < n; r++) { if (r === c) continue; const f = M[r][c] / v; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return [...M.map((r, i) => r[n] / r[i]), 1];
+  }
+  const hmap = (m, x, y) => { const d = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / d, (m[3] * x + m[4] * y + m[5]) / d]; };
+
+  // Buang bagian tebal (tepi bayangan, noda): piksel gelap yang ikut terbuka oleh pembuka persegi 7x7
+  function thinOnly(bin, w, h, r) {
+    const pass = (src, horiz, isMin) => {
+      const o = new Uint8Array(w * h), n = horiz ? w : h, m = horiz ? h : w;
+      for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+        let v = isMin ? 1 : 0;
+        for (let d = -r; d <= r; d++) {
+          const q = i + d; let b = 0;
+          if (q >= 0 && q < n) b = horiz ? src[j * w + q] : src[q * w + j]; else b = isMin ? 0 : 0;
+          if (isMin) { if (!b) { v = 0; break; } } else if (b) { v = 1; break; }
+        }
+        o[horiz ? j * w + i : i * w + j] = v;
+      }
+      return o;
+    };
+    const E = pass(pass(bin, true, true), false, true), O = pass(pass(E, true, false), false, false), out = new Uint8Array(w * h);
+    for (let i = 0; i < out.length; i++) out[i] = bin[i] && !O[i] ? 1 : 0;
+    return out;
+  }
+
+  // Garis panjang saja: lari piksel gelap mendatar/tegak >= minLen; celah <= gap piksel dianggap bersambung
+  // (garis tabel di foto yang buram/bayangan sering putus-putus)
+  function longRuns(D, w, h, minLen, gap) {
+    const M = new Uint8Array(w * h), g = gap || 0;
+    const scan = (n, at, mark) => {
+      let s = -1, l = -1;
+      for (let i = 0; i <= n + g + 1; i++) {
+        const on = i < n && at(i);
+        if (on) { if (s < 0) s = i; l = i; }
+        else if (s >= 0 && i - l > g) { if (l - s + 1 >= minLen) for (let q = s; q <= l; q++) mark(q); s = -1; }
+      }
+    };
+    for (let y = 0; y < h; y++) scan(w, x => D[y * w + x], x => { M[y * w + x] = 1; });
+    for (let x = 0; x < w; x++) scan(h, y => D[y * w + x], y => { M[y * w + x] = 1; });
+    return M;
+  }
+
+  // Cari 3 tabel pada gambar abu-abu yang sudah lurus. onlyK0: arah sudah diketahui tegak.
+  function analyze(g, w, h, onlyK0, tBin) {
+    const bin = thinOnly(binG(g, w, h, tBin || TB), w, h, 3);
+    const big = Math.max(w, h);
+    const D = dilate(bin, w, h);
+    const M = longRuns(D, w, h, Math.max(30, Math.round(0.04 * big)), GAP);
+    const { L, comps } = label(M, w, h);
+    const cand = comps.filter(c => c.n > 600 && (c.x1 - c.x0) > 0.07 * big && (c.y1 - c.y0) > 0.07 * big)
+      .sort((p, q) => q.n - p.n).slice(0, 8);
+    cand.forEach(c => trimBox(L, w, c));
+    const dbg = { cand: cand.map(c => [c.x0, c.y0, c.x1, c.y1, c.n]), raw: cand.map(c => c.raw) };
+    if (cand.length < 3) return { ok: false, why: 'Tabel jawaban tidak ditemukan', dbg };
+    let best = null;
+    for (let k = 0; k < (onlyK0 ? 1 : 4); k++) {
+      let W = w, H = h, boxes = cand.map(c => [c.x0, c.y0, c.x1, c.y1]);
+      for (let r = 0; r < k; r++) { boxes = boxes.map(b => rotBox(b, H)); [W, H] = [H, W]; }
+      for (let i = 0; i < cand.length; i++) for (let j = 0; j < cand.length; j++) for (let l = 0; l < cand.length; l++) {
+        if (i === j || j === l || i === l) continue;
+        const tri = [boxes[i], boxes[j], boxes[l]];
+        if (!(tri[0][0] < tri[1][0] && tri[1][0] < tri[2][0])) continue;
+        const s = scoreTriple(tri);
+        if (!best || s < best.s) best = { s, k, ids: [cand[i].id, cand[j].id, cand[l].id] };
+      }
+    }
+    dbg.best = best;
+    if (!best || best.s > 0.7) return { ok: false, why: 'Susunan 3 tabel tidak cocok dengan lembar', score: best && best.s, dbg };
+
+    let Lr = L, Br = bin, W = w, H = h;
+    for (let r = 0; r < best.k; r++) {
+      const o = rot90(Lr, W, H, Int32Array), q = rot90(Br, W, H, Uint8Array);
+      Lr = o.a; Br = q.a; W = o.w; H = o.h;
+    }
+    const UW = W, UH = H;
+    const blk = best.ids.map(id => {
+      let x0 = UW, y0 = UH, x1 = 0, y1 = 0;
+      for (let y = 0; y < UH; y++) for (let x = 0; x < UW; x++) if (Lr[y * UW + x] === id) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const b = { id, x0, y0, x1, y1 }; trimBox(Lr, UW, b);
+      return { ...b, bw: b.x1 - b.x0 + 1, bh: b.y1 - b.y0 + 1 };
+    });
+    // titik tepi: piksel gelap pertama (dari luar) di dalam komponen garis
+    const hit = (x, y, id) => Lr[y * UW + x] === id && Br[y * UW + x];
+    const top = [], bot = [], left = [], right = [];
+    blk.forEach((b, bi) => {
+      const wy = Math.round(b.bh * 0.12), wx = Math.round(b.bw * 0.12);
+      for (let x = b.x0; x <= b.x1; x++) {
+        for (let y = b.y0; y <= Math.min(b.y1, b.y0 + wy); y++) if (hit(x, y, b.id)) { top.push([x + 0.5, y + 0.5]); break; }
+        if (bi < 2) for (let y = b.y1; y >= Math.max(b.y0, b.y1 - wy); y--) if (hit(x, y, b.id)) { bot.push([x + 0.5, y + 0.5]); break; }
+      }
+      for (let y = b.y0; y <= b.y1; y++) {
+        if (bi === 0) for (let x = b.x0; x <= Math.min(b.x1, b.x0 + wx); x++) if (hit(x, y, b.id)) { left.push([y + 0.5, x + 0.5]); break; }
+        if (bi === 2) for (let x = b.x1; x >= Math.max(b.x0, b.x1 - wx); x--) if (hit(x, y, b.id)) { right.push([y + 0.5, x + 0.5]); break; }
+      }
+    });
+    const bq = [[blk[0].x0, blk[0].y0], [blk[2].x1, blk[2].y0], [blk[2].x1, blk[0].y1], [blk[0].x0, blk[0].y1]];
+    const inits = [bq];
+    let fq = null;
+    try {
+      const T = fitLine(top), B = fitLine(bot), Lf = fitLine(left), R = fitLine(right);
+      const IN = 0.6; T.b += IN; B.b -= IN; Lf.b += IN; R.b -= IN;
+      const need = (n, len) => n >= NEED * len;
+      const good = need(T.n, blk[0].bw + blk[1].bw + blk[2].bw) && need(B.n, blk[0].bw + blk[1].bw) && need(Lf.n, blk[0].bh) && need(R.n, blk[2].bh)
+        && Math.max(T.rms, B.rms, Lf.rms, R.rms) <= 4;
+      const q = [meet(T, Lf), meet(T, R), meet(B, R), meet(B, Lf)];
+      if (q.every(p => isFinite(p[0]) && isFinite(p[1]))) { inits.push(q); if (good) fq = q; }
+      dbg.fit = { T, B, L: Lf, R, good };
+    } catch (e) { /* cukup bbox */ }
+    dbg.blk = blk;
+    return { ok: true, k: best.k, inits, fq, Br, UW, UH, score: best.s, dbg };
+  }
+
+  // titik pada bingkai tegak (UW x UH, sudah diputar k) -> bingkai lurus A (belum diputar)
+  function unrot(x, y, k, UW, UH) {
+    let cw = UW, ch = UH;
+    for (let r = 0; r < k; r++) { const px = y, py = cw - x; x = px; y = py; [cw, ch] = [ch, cw]; }
+    return [x, y];
+  }
+  function rotGray(a, w, h, k) {
+    let cur = a, W = w, H = h;
+    for (let r = 0; r < k; r++) { const o = rot90(cur, W, H, Float32Array); cur = o.a; W = o.w; H = o.h; }
+    return { g: cur, w: W, h: H };
+  }
+
+  /* ---- Templat garis lembar (kanvas 1000 x 480, diukur dari lembar asli) ---- */
+  const TPL_LEFT = [0, 345.5, 689.5], TPL_W = 310.5, TPL_ROWS = [15, 15, 10], TPL_H0 = 42.4, TPL_PITCH = 29.14, TPL_COL0 = 54.4, TPL_COLW = 51.25;
+  function tplPoints() {
+    const line = [], neg = [];
+    TPL_ROWS.forEach((nr, t) => {
+      const x0 = TPL_LEFT[t], bottom = nr === 15 ? 479.6 : TPL_H0 + nr * TPL_PITCH;
+      const ys = [0]; for (let n = 0; n <= nr; n++) ys.push(TPL_H0 + n * TPL_PITCH);
+      const xs = [0]; for (let j = 0; j <= 5; j++) xs.push(j === 5 ? TPL_W : TPL_COL0 + j * TPL_COLW);
+      ys.forEach(y => { for (let x = 0; x <= TPL_W; x += 6) line.push([(x0 + x) / 1000, Math.min(y, bottom) / 480]); });
+      xs.forEach(x => { for (let y = 0; y <= bottom; y += 6) line.push([(x0 + x) / 1000, y / 480]); });
+    });
+    // area yang harus kosong: celah antar tabel dan ruang di bawah tabel 3
+    [328, 667.5].forEach(gx => { for (let y = 8; y < 472; y += 12) { neg.push([(gx - 8) / 1000, y / 480]); neg.push([(gx + 8) / 1000, y / 480]); } });
+    for (let x = 700; x < 990; x += 14) for (let y = 352; y < 470; y += 14) neg.push([x / 1000, y / 480]);
+    return { line, neg };
+  }
+  const TP = tplPoints();
+
+  // citra "kepadatan garis" dengan buram kotak radius r (1 = ada garis tepat di titik itu)
+  function lineField(bin, w, h, r) {
+    const n = w * h, T = new Float32Array(n), F = new Float32Array(n), k = (2 * r + 1);
+    for (let y = 0; y < h; y++) {
+      let s = 0;
+      for (let x = -r; x <= r; x++) if (x >= 0 && x < w) s += bin[y * w + x];
+      for (let x = 0; x < w; x++) {
+        T[y * w + x] = s;
+        const xo = x - r, xi = x + r + 1;
+        if (xo >= 0) s -= bin[y * w + xo];
+        if (xi < w) s += bin[y * w + xi];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) if (y >= 0 && y < h) s += T[y * w + x];
+      for (let y = 0; y < h; y++) {
+        F[y * w + x] = Math.min(1, s / (k * k) * k / 2);
+        const yo = y - r, yi = y + r + 1;
+        if (yo >= 0) s -= T[yo * w + x];
+        if (yi < h) s += T[yi * w + x];
+      }
+    }
+    return F;
+  }
+
+  // Cocokkan templat ke gambar: geser 4 sudut (koordinat turun bertahap) agar semua garis templat jatuh pada garis gambar
+  function register(bin, w, h, Q0) {
+    const fields = { 8: lineField(bin, w, h, 8), 4: lineField(bin, w, h, 4), 2: lineField(bin, w, h, 2), 1: lineField(bin, w, h, 1) };
+    const U = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const sample = (F, m, pts) => {
+      let s = 0, n = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x, y] = hmap(m, pts[i][0], pts[i][1]), ix = Math.round(x - 0.5), iy = Math.round(y - 0.5);
+        if (ix < 0 || iy < 0 || ix >= w || iy >= h) { n++; continue; }
+        s += F[iy * w + ix]; n++;
+      }
+      return n ? s / n : 0;
+    };
+    const score = (Q, r) => {
+      const m = homog(U, Q); if (!m) return -9;
+      return sample(fields[r], m, TP.line) - 0.6 * sample(fields[r], m, TP.neg);
+    };
+    let Q = Q0.map(p => [...p]), cur = score(Q, 8);
+    const sched = [[8, [8, 4]], [4, [3, 1.5]], [2, [1, 0.5]], [1, [0.5, 0.25]]];
+    for (const [r, steps] of sched) {
+      cur = score(Q, r);
+      for (const st of steps) {
+        for (let sweep = 0; sweep < 6; sweep++) {
+          let improved = false;
+          for (let i = 0; i < 4; i++) for (let c = 0; c < 2; c++) for (const d of [st, -st]) {
+            const Q2 = Q.map(p => [...p]); Q2[i][c] += d;
+            const sc = score(Q2, r);
+            if (sc > cur + 1e-6) { cur = sc; Q = Q2; improved = true; }
+          }
+          if (!improved) break;
+        }
+      }
+    }
+    const m = homog(U, Q), hit = TP.line.reduce((a, p) => { const [x, y] = hmap(m, p[0], p[1]), ix = Math.round(x - 0.5), iy = Math.round(y - 0.5); return a + (ix >= 0 && iy >= 0 && ix < w && iy < h && fields[2][iy * w + ix] > 0.5 ? 1 : 0); }, 0) / TP.line.length;
+    const neg = sample(fields[2], m, TP.neg);
+    return { Q, score: score(Q, 1), hit, neg };
+  }
+
+  // Ukur ulang 4 tepi luar tabel secara langsung di sekitar hasil pencocokan (jendela sempit +-R px)
+  function refineEdges(bin, w, h, Q) {
+    const F = lineField(bin, w, h, 1), m = homog([[0, 0], [1, 0], [1, 1], [0, 1]], Q);
+    if (!m) return null;
+    const find = (x, y, horiz, R) => {  // cari puncak garis sepanjang normal
+      let best = -1, bd = 0;
+      for (let d = -R; d <= R; d += 0.5) {
+        const px = horiz ? x : x + d, py = horiz ? y + d : y, ix = Math.round(px - 0.5), iy = Math.round(py - 0.5);
+        if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
+        const f = F[iy * w + ix] - 0.004 * Math.abs(d);
+        if (f > best) { best = f; bd = d; }
+      }
+      return best >= 0.5 ? bd : null;
+    };
+    const URNG = [[0.03, 0.30], [0.38, 0.64], [0.72, 0.97]];
+    const edge = (kind) => {
+      const pts = [];
+      const horiz = kind === 'top' || kind === 'bot';
+      const ranges = kind === 'bot' ? URNG.slice(0, 2) : horiz ? URNG : kind === 'left' ? [[0.06, 0.94]] : [[0.06, 0.66]];
+      for (const [a0, a1] of ranges) for (let t = a0; t <= a1; t += 0.006) {
+        const [u, v] = kind === 'top' ? [t, 0] : kind === 'bot' ? [t, 1] : kind === 'left' ? [0, t] : [1, t];
+        const [x, y] = hmap(m, u, v), d = find(x, y, horiz, 10);
+        if (d !== null) pts.push(horiz ? [x, y + d] : [y, x + d]);
+      }
+      const n = ranges.reduce((s, r) => s + (r[1] - r[0]) / 0.006, 0);
+      const f = fitLine(pts); f.frac = pts.length / n; return f;
+    };
+    const T = edge('top'), B = edge('bot'), L = edge('left'), R = edge('right');
+    const Qn = [meet(T, L), meet(T, R), meet(B, R), meet(B, L)];
+    const ok = Math.min(T.frac, B.frac, L.frac, R.frac) > 0.3 && Math.max(T.rms, B.rms, L.rms, R.rms) < RMSMAX && Qn.every(p => isFinite(p[0]) && isFinite(p[1]));
+    return { Q: Qn, ok, fr: [T.frac, B.frac, L.frac, R.frac].map(v => +v.toFixed(2)), rms: [T.rms, B.rms, L.rms, R.rms].map(v => +v.toFixed(2)) };
+  }
+
+  function detect(img, opt) {
+    const maxSide = (opt && opt.maxSide) || 1000;
+    const gd = grayDown(img, maxSide);
+    const bin0 = binG(gd.g, gd.w, gd.h, TB);
+    const ang = estimateAngle(bin0, gd.w, gd.h);
+    const A = deskew(gd.g, gd.w, gd.h, ang);
+    const r1 = analyze(A.g, A.w, A.h, false);
+    const dbg = { ang, A: [A.w, A.h], r1: r1.dbg };
+    if (!r1.ok) return { ok: false, why: r1.why, score: r1.score, dbg };
+    const k = r1.k;
+    let best = null;
+    r1.inits.forEach((q0, i) => {
+      const r = register(r1.Br, r1.UW, r1.UH, q0);
+      r.init = i; if (!best || r.score > best.score) best = r;
+    });
+    dbg.reg = { score: best.score, hit: best.hit, neg: best.neg, init: best.init, Q: best.Q };
+    const minHit = (opt && opt.minHit) || MINHIT;
+    if (best.hit < minHit) return { ok: false, why: 'Garis tabel tidak cocok dengan lembar', hit: best.hit, dbg, Q: best.Q };
+    // Pengukuran tepi langsung (tahap 1) paling teliti bila sejalan dengan pencocokan templat (selisih <= 14 px)
+    let Qf = best.Q;
+    if (r1.fq) {
+      const dev = Math.max(...r1.fq.map((p, i) => Math.hypot(p[0] - best.Q[i][0], p[1] - best.Q[i][1])));
+      dbg.fqDev = dev;
+      if (dev <= 14) Qf = r1.fq;
+    }
+
+    let pts = Qf.map(([x, y]) => { const [ax, ay] = unrot(x, y, k, r1.UW, r1.UH); return A.map(ax, ay); });
+    let cw = gd.w, ch = gd.h;
+    for (let r = 0; r < k; r++) { pts = pts.map(([x, y]) => [ch - y, x]); [cw, ch] = [ch, cw]; }
+    const corners = pts.map(([x, y]) => [x / cw, y / ch]);
+    return { ok: true, k, corners, score: r1.score, hit: best.hit, dbg };
+  }
+
+  // Coba beberapa pengaturan (cepat dulu); berhenti bila kecocokan garis sudah bagus, kalau tidak pakai yang terbaik
+  function detectBest(img) {
+    const plan = [[3, 0.07, 1600], [2, 0.13, 1000], [4, 0.06, 1600], [3, 0.09, 1600]];
+    const sv = [GAP, TB, RMSMAX];
+    let best = null, tried = 0;
+    try {
+      for (const [g, t, ms] of plan) {
+        GAP = g; TB = t; tried++;
+        let r = null;
+        try { r = detect(img, { maxSide: ms }); } catch (e) { r = null; }
+        if (r && r.ok && (!best || r.hit > best.hit)) { best = r; best.cfg = [g, t, ms]; }
+        if (best && best.hit >= 0.55) break;
+        if (tried >= 2 && best && best.hit >= 0.45) break;
+      }
+    } finally { [GAP, TB, RMSMAX] = sv; }
+    return best || { ok: false, why: 'Lembar tidak terdeteksi' };
+  }
+
+  return { detectBest, cfg: (g, t, rm) => { GAP = g; TB = t; if (rm) RMSMAX = rm; }, analyze, longRuns, detect, grayDown, binG, estimateAngle, deskew, dilate, label, scoreTriple, fitLine };
+})();
+</script>
 
 <!-- ======================================================================
      APLIKASI
@@ -996,7 +1487,7 @@ function startCapture(mode, ctx, cam) {
   try {
     const src = await fileToCanvas(f);
     S = { mode: pending.mode, ctx: pending.ctx, src, manual: new Set(), ans: [] };
-    openScanner(); stepCorners();
+    openScanner(); autoFlow();
   } catch (err) { toast(err.message, 'bad'); }
 }));
 
@@ -1098,29 +1589,56 @@ class CornerEditor {
 const lastCorners = () => JSON.parse(localStorage.getItem('omr_corners') || 'null') || (TPL && TPL.corners) || DEFAULT_CORNERS;
 window.addEventListener('resize', () => { if (editor && $('#ceCanvas')) editor.layout(); });
 
+// Putar kanvas 90 derajat searah jarum jam
+function rotCanvas(s) {
+  const c = document.createElement('canvas'); c.width = s.height; c.height = s.width;
+  const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(s, 0, 0);
+  return c;
+}
+// Deteksi otomatis 3 tabel jawaban: arah foto, kemiringan, dan 4 sudut. Hanya untuk template bawaan.
+function runAuto(src) {
+  try {
+    const d = src.getContext('2d').getImageData(0, 0, src.width, src.height);
+    const r = AUTO.detectBest(d);   // mencoba beberapa pengaturan, memilih kecocokan garis terbaik
+    return r.ok ? r : null;
+  } catch (e) { return null; }
+}
+function autoFlow() {
+  if (S.mode === 'calib' || !TPL || !TPL.builtin) return stepCorners();
+  $('#scanBody').innerHTML = '<p class="hint" data-testid="auto-detecting">Mendeteksi lembar jawaban…</p>';
+  setFoot([]);
+  setTimeout(() => {
+    const r = runAuto(S.src);
+    if (!r) { toast('Deteksi otomatis gagal — atur 4 titik secara manual', 'bad'); return stepCorners(); }
+    for (let i = 0; i < r.k; i++) S.src = rotCanvas(S.src);
+    S.autoDetected = true;
+    doWarp({ norm: r.corners, pts: r.corners.map(([u, v]) => [u * S.src.width, v * S.src.height]) });
+  }, 40);
+}
+
 function stepCorners() {
   $('#scanBody').innerHTML = `<p class="hint">Putar 90° bila foto miring. Geser <b>1</b> ke sudut kiri-atas tabel 1, <b>2</b> ke sudut kanan-atas tabel 3, <b>4</b> ke sudut kiri-bawah tabel 1. Titik <b>3</b>: garis 2–3 menempel garis kanan tabel 3 dan garis 3–4 menempel garis bawah tabel 1–2 (gunakan garis kuning putus-putus). Keempat titik harus membentuk persegi panjang di kertas.</p>
     <div class="ce-wrap"><canvas id="ceCanvas" data-testid="corner-editor-canvas"></canvas></div>`;
   editor = new CornerEditor($('#ceCanvas'));
-  editor.set(S.src, lastCorners());
-  setFoot([
-    { html: ICON.rot + 'Putar 90°', tid: 'corner-rotate-button', fn: rotateSrc },
-    { html: 'Atur ulang titik', tid: 'corner-reset-button', fn: () => editor.set(S.src, DEFAULT_CORNERS) },
-    { html: 'Luruskan &amp; baca', cls: 'pri', tid: 'corner-next-button', fn: doWarp }
-  ]);
+  editor.set(S.src, S.corners || lastCorners());
+  const btns = [{ html: ICON.rot + 'Putar 90°', tid: 'corner-rotate-button', fn: rotateSrc }];
+  if (S.mode !== 'calib' && TPL && TPL.builtin) btns.push({ html: 'Deteksi otomatis', tid: 'corner-auto-button', fn: () => {
+    const r = runAuto(S.src);
+    if (!r) return toast('Lembar tidak terdeteksi — atur titik manual', 'bad');
+    for (let i = 0; i < r.k; i++) S.src = rotCanvas(S.src);
+    editor.set(S.src, r.corners); toast('Sudut terdeteksi. Periksa lalu tekan Luruskan & baca', 'ok');
+  } });
+  btns.push({ html: 'Atur ulang titik', tid: 'corner-reset-button', fn: () => editor.set(S.src, DEFAULT_CORNERS) });
+  btns.push({ html: 'Luruskan &amp; baca', cls: 'pri', tid: 'corner-next-button', fn: () => doWarp() });
+  setFoot(btns);
 }
-function rotateSrc() {
-  const s = S.src, c = document.createElement('canvas');
-  c.width = s.height; c.height = s.width;
-  const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(s, 0, 0);
-  S.src = c; editor.set(c, editor.norm());
-}
+function rotateSrc() { S.src = rotCanvas(S.src); editor.set(S.src, editor.norm()); }
 
-// Luruskan ke kanvas lebar 1000 px lalu lanjut sesuai mode
-function doWarp() {
-  const pts = editor.pts;
-  localStorage.setItem('omr_corners', JSON.stringify(editor.norm()));
-  S.corners = editor.norm();
+// Luruskan ke kanvas lebar 1000 px lalu lanjut sesuai mode. auto = { pts, norm } dari deteksi otomatis.
+function doWarp(auto) {
+  const pts = auto ? auto.pts : editor.pts, norm = auto ? auto.norm : editor.norm();
+  if (!auto) localStorage.setItem('omr_corners', JSON.stringify(norm));
+  S.corners = norm;
   let H;
   if (S.mode === 'calib') {
     const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -1138,6 +1656,7 @@ function doWarp() {
       S.ratios = OMR.measure(S.bin, 1000, H, TPL);
       if (S.mode === 'baseline') return stepBaseline();
       stepReview();
+      if (auto) toast('Lembar terdeteksi otomatis. Periksa kotak biru; bila meleset, tekan "Ulangi sudut"', 'ok');
     } catch (e) { toast('Gagal memproses: ' + e.message, 'bad'); stepCorners(); }
   }, 30);
 }
