@@ -1,9 +1,11 @@
 <!DOCTYPE html>
+<!-- Pemindai Lembar Jawaban — © 2026 Arfan Achmad Fachrozi -->
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16233b">
+<meta name="author" content="Arfan Achmad Fachrozi">
 <title>Pemindai Lembar Jawaban — SMK PGRI 3 Randudongkal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -167,8 +169,24 @@ table.att{width:100%;border-collapse:collapse;font-size:14px}
 .toast.bad{background:var(--bad)}
 .toast.ok{background:var(--accent)}
 
+/* Hak cipta */
+.credit{text-align:center;font-size:12px;color:var(--ink2);padding:6px 12px 26px;line-height:1.5}
+.credit b{color:var(--ink)}
+.auth-card .credit{padding:18px 0 0}
+/* Pilihan template */
+.tpl-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.tpl-opt{border:2px solid var(--line);border-radius:var(--r);padding:14px;background:var(--card);display:flex;flex-direction:column;gap:6px}
+.tpl-opt.sel{border-color:var(--accent);background:var(--accent2)}
+.tpl-opt h4{margin:0;font-size:15px}
+.tpl-opt .m{font-size:13px;color:var(--ink2);line-height:1.5}
+.tpl-opt .a{margin-top:auto;padding-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.tpl-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;width:fit-content}
+.xset{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:4px 0 12px}
+.xset .fld{flex:1;min-width:140px;max-width:240px}
 /* HP */
 @media (max-width:760px){
+  .tpl-opts{grid-template-columns:1fr}
+  .xset .fld{max-width:none}
   .top{padding:10px 14px}
   .tabs{top:auto;position:relative}
   main{padding:14px 10px 80px}
@@ -176,16 +194,17 @@ table.att{width:100%;border-collapse:collapse;font-size:14px}
   .rev{grid-template-columns:1fr}
   .row{flex-direction:column;align-items:stretch}
   table.att thead{display:none}
-  table.att tr{display:grid;grid-template-columns:36px 1fr auto;grid-template-areas:"no name st" "no b s" "act act act";border-bottom:1px solid #efeadc;padding:8px 4px}
+  table.att tr{display:grid;grid-template-columns:34px 1fr 1fr 1fr;grid-template-areas:"no name name st" "no b s n" "act act act act";align-items:center;border-bottom:1px solid #efeadc;padding:10px 4px}
   .att td{border:0;padding:3px 6px}
-  .att .c-no{grid-area:no}
+  .att .c-no{grid-area:no;align-self:start}
   .att .c-name{grid-area:name;font-weight:700}
-  .att .c-st{grid-area:st}
-  .att .c-b,.att .c-s,.att .c-n{display:inline;width:auto;text-align:left;font-size:13px;color:var(--ink2)}
+  .att .c-st{grid-area:st;text-align:right}
+  .att .c-b,.att .c-s,.att .c-n{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:auto;text-align:left;font-size:17px;font-weight:700;color:var(--ink);padding-top:6px}
   .att .c-b{grid-area:b}
   .att .c-s{grid-area:s}
-  .att .c-n{grid-column:3;grid-row:2;text-align:right}
-  .att .c-b::before,.att .c-s::before,.att .c-n::before{content:attr(data-l) ": "}
+  .att .c-n{grid-area:n}
+  .att .c-n b{color:var(--accent)}
+  .att .c-b::before,.att .c-s::before,.att .c-n::before{content:attr(data-l);font-size:11px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
   .att .c-act{grid-area:act;text-align:left;display:flex;gap:6px;padding-top:6px}
   .att .c-act .btn{margin:0;flex:1;justify-content:center}
   .att tr:last-child{border-bottom:0}
@@ -212,6 +231,7 @@ table.att{width:100%;border-collapse:collapse;font-size:14px}
     </form>
     <button class="linkbtn" id="btnForgot" data-testid="auth-forgot-button">Lupa password?</button>
     <p class="note bad hidden" id="authErr" data-testid="auth-error"></p>
+    <p class="credit" data-testid="credit-login">© 2026 <b>Arfan Achmad Fachrozi</b></p>
   </div>
 </div>
 
@@ -241,6 +261,7 @@ table.att{width:100%;border-collapse:collapse;font-size:14px}
     <section id="tab-kunci" class="hidden"></section>
     <section id="tab-template" class="hidden"></section>
   </main>
+  <footer class="credit" data-testid="credit">Pemindai Lembar Jawaban SMK PGRI 3 Randudongkal<br>© 2026 <b>Arfan Achmad Fachrozi</b> · Hak cipta dilindungi</footer>
 </div>
 
 <!-- ===== Layar pemindai (sudut, kalibrasi, koreksi) ===== -->
@@ -949,7 +970,8 @@ function loadScript(src) {
 
 /* ---------- State ---------- */
 let DB = emptyData();          // data guru: kelas, ujian, hasil, pengaturan
-let TPL = null;                // template lembar (bersama)
+let TPL = null;                // template lembar yang AKTIF (bersama)
+let STASH = {};                // template yang TIDAK aktif (bawaan / sendiri), disimpan agar bisa ditukar balik
 let UID = null, EMAIL = '';
 let fb = null, fs = null;      // firebase auth & firestore
 let unsubUser = null, unsubTpl = null, saveTimer = null, lastSaved = '';
@@ -993,10 +1015,10 @@ window.addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 /* Simpan template lembar: localStorage + Firestore shared/template */
 function saveTemplate() {
-  const s = JSON.stringify(TPL);
-  localStorage.setItem('omr_tpl', s);
+  const s = JSON.stringify(TPL), st = JSON.stringify(STASH);
+  localStorage.setItem('omr_tpl', s); localStorage.setItem('omr_tpl_stash', st);
   if (CLOUD && UID) {
-    fs.collection('shared').doc('template').set({ data: s, by: EMAIL, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+    fs.collection('shared').doc('template').set({ data: s, stash: st, by: EMAIL, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
       .catch(e => toast('Gagal menyimpan template ke cloud: ' + e.message, 'bad'));
   }
 }
@@ -1011,6 +1033,7 @@ function setSync(st) {
 async function boot() {
   try { TPL = JSON.parse(localStorage.getItem('omr_tpl') || 'null'); } catch (e) { TPL = null; }
   if (!TPL) TPL = JSON.parse(JSON.stringify(DEFAULT_TPL));
+  try { STASH = JSON.parse(localStorage.getItem('omr_tpl_stash') || '{}') || {}; } catch (e) { STASH = {}; }
   if (!CLOUD) {
     DB = normalize(JSON.parse(localStorage.getItem(lsKey()) || 'null'));
     $('#modeBadge').textContent = 'Mode lokal (perangkat ini)';
@@ -1053,8 +1076,11 @@ async function boot() {
     unsubTpl = fs.collection('shared').doc('template').onSnapshot(snap => {
       if (snap.metadata.hasPendingWrites || !snap.exists) return;
       try {
-        const s = snap.data().data;
-        if (s && s !== JSON.stringify(TPL)) { TPL = JSON.parse(s); localStorage.setItem('omr_tpl', s); renderAll(); }
+        const s = snap.data().data, st = snap.data().stash;
+        let changed = false;
+        if (st && st !== JSON.stringify(STASH)) { STASH = JSON.parse(st) || {}; localStorage.setItem('omr_tpl_stash', st); changed = true; }
+        if (s && s !== JSON.stringify(TPL)) { TPL = JSON.parse(s); localStorage.setItem('omr_tpl', s); changed = true; }
+        if (changed) renderAll();
       } catch (e) { /* abaikan */ }
     }, () => {});
   });
@@ -1140,10 +1166,15 @@ function setRes(eid, cid, i, val) {
 const statusOf = r => (!r ? 'belum' : r.ans.includes('*') ? 'cek' : 'sudah');
 function keyOf(exam, jenjang) { return ((exam && exam.keys) || {})[jenjang] || ''; }
 // Skor: hanya nomor yang punya kunci dihitung; kosong/ganda = salah
-function score(ans, key) {
+// Pengaturan per ujian: exam.n = jumlah soal yang dihitung, exam.bobot = nilai per soal benar (kosong = otomatis, total 100)
+function examN(exam) { const n = Math.floor(+(exam && exam.n)); return n >= 1 && n <= numQ() ? n : numQ(); }
+function examBobot(exam) { const b = +(exam && exam.bobot); return b > 0 ? b : null; }
+function score(ans, key, exam) {
+  const N = examN(exam), bob = examBobot(exam);
   let b = 0, n = 0;
-  for (let i = 0; i < key.length; i++) if (/[A-E]/.test(key[i])) { n++; if (ans[i] === key[i]) b++; }
-  return { benar: b, salah: n - b, nilai: n ? Math.round(b / n * 10000) / 100 : 0, n };
+  for (let i = 0; i < Math.min(key.length, N); i++) if (/[A-E]/.test(key[i])) { n++; if (ans[i] === key[i]) b++; }
+  const nilai = bob ? Math.round(b * bob * 100) / 100 : (n ? Math.round(b / n * 10000) / 100 : 0);
+  return { benar: b, salah: n - b, nilai, n, maks: bob ? Math.round(N * bob * 100) / 100 : 100 };
 }
 // Tempel kunci: "1. A 2. B", "1 A\n2 B", atau deretan huruf "ABCDE..."
 function parseKey(text, n, L) {
@@ -1201,7 +1232,7 @@ function renderAbsen() {
   if (exam && cls) {
     const key = keyOf(exam, cls.jenjang);
     const rows = cls.students.map((nm, i) => {
-      const r = getRes(exam.id, cls.id, i), st = statusOf(r), sc = r && key ? score(r.ans, key) : null;
+      const r = getRes(exam.id, cls.id, i), st = statusOf(r), sc = r && key ? score(r.ans, key, exam) : null;
       return { nm, i, r, st, sc };
     });
     const done = rows.filter(x => x.r), cek = rows.filter(x => x.st === 'cek').length;
@@ -1316,18 +1347,24 @@ function renderKunci() {
   if (!getExam(UI.keyExamId)) UI.keyExamId = DB.exams[0] ? DB.exams[0].id : null;
   const exam = getExam(UI.keyExamId), jl = jenjangList();
   if (!UI.keyJenjang || (jl.length && !jl.includes(UI.keyJenjang))) UI.keyJenjang = jl[0] || 'X';
-  const n = numQ(), L = letters();
+  const L = letters();
+  const n = exam ? examN(exam) : numQ();
   let h = `<div class="panel"><h2>Ujian / Mata pelajaran</h2><p class="sub">Satu ujian bisa punya kunci berbeda untuk tiap jenjang.</p>
     <div class="row"><label class="fld"><span>Nama ujian baru</span><input type="text" id="newExam" placeholder="mis. PAS Matematika Ganjil" data-testid="kunci-new-exam-input"></label>
     <button class="btn pri" id="addExam" data-testid="kunci-add-exam-button">${ICON.plus}Tambah ujian</button></div>
     <div class="cards" style="margin-top:14px">${DB.exams.map(e => `<div class="card ${e.id === UI.keyExamId ? 'sel' : ''}" data-testid="kunci-exam-card-${e.id}">
-      <div class="t">${esc(e.name)}</div><div class="m">Kunci: ${Object.keys(e.keys || {}).filter(j => e.keys[j]).map(esc).join(', ') || 'belum ada'}</div>
+      <div class="t">${esc(e.name)}</div><div class="m">${examN(e)} soal · ${examBobot(e) ? 'bobot ' + fmtNum(examBobot(e)) + ' / soal' : 'total 100'}</div><div class="m">Kunci: ${Object.keys(e.keys || {}).filter(j => e.keys[j]).map(esc).join(', ') || 'belum ada'}</div>
       <div class="a"><button class="btn sm" data-act="sel" data-id="${e.id}" data-testid="kunci-select-exam-${e.id}">Pilih</button>
       <button class="btn sm" data-act="ren" data-id="${e.id}">Ubah nama</button>
       <button class="btn sm danger" data-act="del" data-id="${e.id}" data-testid="kunci-delete-exam-${e.id}">Hapus</button></div></div>`).join('')}</div></div>`;
   if (exam) {
-    const key = (keyOf(exam, UI.keyJenjang) || '').padEnd(n, '-').slice(0, n);
-    h += `<div class="panel"><h2>Kunci: ${esc(exam.name)}</h2><p class="sub">${n} soal, pilihan ${L.split('').join('/')} (mengikuti template).</p>
+    const key = (keyOf(exam, UI.keyJenjang) || '').padEnd(numQ(), '-');
+    h += `<div class="panel"><h2>Kunci: ${esc(exam.name)}</h2><p class="sub">Pilihan ${L.split('').join('/')} (mengikuti template). Lembar ini punya ${numQ()} kotak soal.</p>
+      <div class="xset">
+        <label class="fld"><span>Jumlah soal</span><input type="number" id="xN" min="1" max="${numQ()}" step="1" value="${n}" inputmode="numeric" data-testid="exam-n-input"></label>
+        <label class="fld"><span>Bobot nilai per soal</span><input type="number" id="xB" min="0" step="0.01" value="${examBobot(exam) || ''}" placeholder="Otomatis" inputmode="decimal" data-testid="exam-bobot-input"></label>
+      </div>
+      <p class="sub" id="xInfo" data-testid="exam-info"></p>
       <div class="row wrap">
         <label class="fld" style="max-width:220px"><span>Jenjang</span><select id="kJen" data-testid="kunci-jenjang-select">${(jl.length ? jl : ['X', 'XI', 'XII']).map(j => `<option ${j === UI.keyJenjang ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select></label>
         <button class="btn" data-act="scanKey" data-cam="1" data-testid="kunci-scan-camera-button">${ICON.cam}Scan lembar kunci (kamera)</button>
@@ -1345,25 +1382,41 @@ function renderKunci() {
   $('#tab-kunci').innerHTML = h;
   $('#addExam').onclick = () => {
     const nm = $('#newExam').value.trim(); if (!nm) return toast('Isi nama ujian', 'bad');
-    const e = { id: newId(), name: nm, keys: {} }; DB.exams.push(e); UI.keyExamId = e.id; UI.examId = UI.examId || e.id;
+    const e = { id: newId(), name: nm, n: numQ(), keys: {} }; DB.exams.push(e); UI.keyExamId = e.id; UI.examId = UI.examId || e.id;
     saveUI(); persist(); renderKunci(); toast('Ujian ditambahkan', 'ok');
   };
   if (!exam) return;
   const updCount = () => {
-    const k = keyOf(exam, UI.keyJenjang).padEnd(n, '-').slice(0, n);
+    const k = keyOf(exam, UI.keyJenjang).padEnd(numQ(), '-').slice(0, n);
     $('#kCount').textContent = `Terisi ${k.replace(/-/g, '').length}/${n}`; $('#kStr').textContent = k;
   };
   const setKey = k => { exam.keys = exam.keys || {}; exam.keys[UI.keyJenjang] = k; persist(); };
-  updCount();
+  const updInfo = () => {
+    const b = examBobot(exam), N = examN(exam);
+    $('#xInfo').innerHTML = b ? `Nilai maksimal = ${N} soal × ${fmtNum(b)} = <b>${fmtNum(Math.round(N * b * 100) / 100)}</b>. Nilai siswa = jumlah benar × ${fmtNum(b)}.`
+      : `Otomatis: tiap soal bernilai <b>${fmtNum(Math.round(100 / N * 100) / 100)}</b>, nilai maksimal <b>100</b>. Isi bobot bila ingin nilai per soal sendiri (mis. 40 soal × 2,5 = 100).`;
+  };
+  updCount(); updInfo();
+  $('#xN').onchange = () => {
+    const v = Math.floor(+$('#xN').value);
+    if (!(v >= 1 && v <= numQ())) { $('#xN').value = n; return toast('Jumlah soal harus 1–' + numQ(), 'bad'); }
+    exam.n = v; persist(); renderKunci(); toast('Jumlah soal: ' + v, 'ok');
+  };
+  $('#xB').onchange = () => {
+    const v = +$('#xB').value;
+    if ($('#xB').value.trim() === '' || !(v > 0)) { delete exam.bobot; $('#xB').value = ''; }
+    else exam.bobot = Math.round(v * 100) / 100;
+    persist(); updInfo(); renderKunci();
+  };
   $('#kJen').onchange = () => { UI.keyJenjang = $('#kJen').value; saveUI(); renderKunci(); };
   $('#kApply').onclick = () => {
     const txt = $('#kText').value; if (!txt.trim()) return toast('Tempel teks kunci terlebih dahulu', 'bad');
-    setKey(parseKey(txt, n, L)); renderKunci(); toast('Kunci diterapkan — periksa daftar per nomor', 'ok');
+    setKey(parseKey(txt, n, L).padEnd(numQ(), '-')); renderKunci(); toast('Kunci diterapkan — periksa daftar per nomor', 'ok');
   };
   $('#kClear').onclick = () => { if (confirm('Kosongkan kunci jenjang ' + UI.keyJenjang + '?')) { setKey(''); renderKunci(); } };
   $('#kGrid').onchange = e => {
-    const q = +e.target.dataset.q, k = keyOf(exam, UI.keyJenjang).padEnd(n, '-').split('');
-    k[q] = e.target.value; setKey(k.join('').slice(0, n)); updCount();
+    const q = +e.target.dataset.q, k = keyOf(exam, UI.keyJenjang).padEnd(numQ(), '-').split('');
+    k[q] = e.target.value; setKey(k.join('').slice(0, numQ())); updCount();
   };
 }
 $('#tab-kunci').addEventListener('click', e => {
@@ -1378,36 +1431,65 @@ $('#tab-kunci').addEventListener('click', e => {
 });
 
 /* === Tab Template === */
+// Tukar template aktif antara 'builtin' (bawaan) dan 'custom' (sendiri). Yang tidak aktif disimpan di STASH.
+function switchTemplate(kind) {
+  const cur = TPL && TPL.builtin ? 'builtin' : 'custom';
+  if (kind === cur) return true;
+  const next = STASH[kind] || (kind === 'builtin' ? JSON.parse(JSON.stringify(DEFAULT_TPL)) : null);
+  if (!next) return false;
+  if (TPL) STASH[cur] = JSON.parse(JSON.stringify(TPL));
+  delete STASH[kind]; TPL = next; saveTemplate(); renderAll();
+  toast(kind === 'builtin' ? 'Memakai template bawaan' : 'Memakai template sendiri', 'ok');
+  return true;
+}
 function renderTemplate() {
-  const s = DB.settings.sens;
+  const s = DB.settings.sens, isB = !!(TPL && TPL.builtin);
+  const custom = isB ? STASH.custom : TPL;           // template sendiri (aktif atau tersimpan)
+  const info = t => `${t.numQ} soal, tabel ${t.perTable.join('/')}, pilihan ${LETTERS.slice(0, t.nc).split('').join('/')}`;
   $('#tab-template').innerHTML = `<div class="panel"><h2>Template lembar jawaban</h2>
-    <p class="sub">Cukup dikalibrasi sekali oleh satu guru${CLOUD ? ' — tersimpan bersama untuk semua guru' : ''}.</p>
-    ${TPL ? `<div class="note info" data-testid="template-status">${TPL.builtin ? '<b>Memakai template bawaan</b> lembar SMK PGRI 3 Randudongkal — bisa langsung scan. Kalibrasi ulang hanya bila kotak biru di layar koreksi tidak pas. ' : 'Sudah dikalibrasi: '}${TPL.numQ} soal, tabel ${TPL.perTable.join('/')}, ${TPL.nc} pilihan.
-      ${TPL.by && !TPL.builtin ? 'Oleh ' + esc(TPL.by) + '. ' : ''}${TPL.at ? new Date(TPL.at).toLocaleString('id-ID') + '. ' : ''}Baseline lembar kosong: <b>${TPL.baseline ? 'ada' : 'belum'}</b>.</div>`
-      : '<div class="note warn" data-testid="template-status">Belum dikalibrasi. Siapkan foto lembar jawaban (sebaiknya kosong, difoto tegak lurus dan terang).</div>'}
-    <div class="row wrap" style="align-items:center">
-      <button class="btn pri" data-act="cal" data-testid="template-calibrate-upload">${ICON.up}Kalibrasi dari foto</button>
-      <button class="btn" data-act="cal" data-cam="1" data-testid="template-calibrate-camera">${ICON.cam}Kalibrasi dari kamera</button>
-      ${TPL ? `<button class="btn" data-act="base" data-testid="template-baseline-button">Ambil baseline lembar kosong</button>
-      ${TPL.baseline ? '<button class="btn danger" data-act="delbase" data-testid="template-delete-baseline">Hapus baseline</button>' : ''}` : ''}
-    </div></div>
+    <p class="sub">Pilih lembar jawaban yang Anda pakai${CLOUD ? ' — pilihan tersimpan bersama untuk semua guru' : ''}.</p>
+    <div class="tpl-opts" data-testid="template-options">
+      <div class="tpl-opt ${isB ? 'sel' : ''}" data-testid="template-option-builtin">
+        <span class="tpl-tag">${isB ? 'Sedang dipakai' : 'Bawaan'}</span>
+        <h4>Template LJK dari Arfan</h4>
+        <div class="m">Lembar jawaban SMK PGRI 3 Randudongkal: ${info(DEFAULT_TPL)}. Langsung scan tanpa kalibrasi, sudut lembar terdeteksi otomatis.<br>Dibuat oleh <b>Arfan Achmad Fachrozi</b>.</div>
+        <div class="a">${isB ? '' : '<button class="btn pri" data-act="useBuiltin" data-testid="template-use-builtin">Pakai template ini</button>'}</div>
+      </div>
+      <div class="tpl-opt ${!isB ? 'sel' : ''}" data-testid="template-option-custom">
+        <span class="tpl-tag" style="${isB ? 'background:var(--ink2)' : ''}">${!isB ? 'Sedang dipakai' : 'Milik sendiri'}</span>
+        <h4>Template sendiri</h4>
+        <div class="m">${custom ? 'Tersimpan: ' + info(custom) + '.' + (custom.by ? ' Oleh ' + esc(custom.by) + '.' : '') + (custom.at ? ' ' + new Date(custom.at).toLocaleDateString('id-ID') + '.' : '') : 'Untuk lembar jawaban lain. Kalibrasi sekali dari foto lembar kosong: atur jumlah soal, soal per tabel, dan jumlah pilihan. Sudut diatur manual.'}</div>
+        <div class="a">
+          ${custom && isB ? '<button class="btn pri" data-act="useCustom" data-testid="template-use-custom">Pakai template ini</button>' : ''}
+          <button class="btn ${custom ? '' : 'pri'}" data-act="cal" data-testid="template-calibrate-upload">${ICON.up}${custom ? 'Kalibrasi ulang' : 'Buat dari foto'}</button>
+          <button class="btn" data-act="cal" data-cam="1" data-testid="template-calibrate-camera">${ICON.cam}Kamera</button>
+        </div>
+      </div>
+    </div>
+    ${TPL ? `<div class="note info" data-testid="template-status" style="margin-top:12px"><span>Aktif: <b>${isB ? 'Template LJK bawaan' : 'Template sendiri'}</b> — ${info(TPL)}. Baseline lembar kosong: <b>${TPL.baseline ? 'ada' : 'belum'}</b>.</span></div>
+    <div class="row wrap" style="align-items:center;margin-top:10px">
+      <button class="btn" data-act="base" data-testid="template-baseline-button">Ambil baseline lembar kosong</button>
+      ${TPL.baseline ? '<button class="btn danger" data-act="delbase" data-testid="template-delete-baseline">Hapus baseline</button>' : ''}
+    </div>` : ''}</div>
     <div class="panel"><h3>Sensitivitas bawaan</h3><p class="sub">Naikkan bila setengah silang (/) yang tipis tidak terbaca; turunkan bila kotak kosong ikut terbaca. Bisa juga diubah di layar koreksi.</p>
       <label class="fld"><span>Sensitivitas: <b id="tSensV">${s}</b> (ambang ${(OMR.threshold(s) * 100).toFixed(1)}% piksel gelap)</span>
       <input type="range" min="1" max="100" value="${s}" id="tSens" data-testid="template-sensitivity-slider"></label></div>
-    <div class="panel"><h3>Cara kalibrasi</h3><ol class="sub" style="padding-left:18px;line-height:1.7">
-      <li>4 <b>sudut patokan</b> harus membentuk <b>persegi panjang</b> di kertas dan sama setiap kali scan. Untuk lembar sekolah ini: 1 = kiri-atas tabel 1, 2 = kanan-atas tabel 3, 4 = kiri-bawah tabel 1, 3 = titik semu di bawah tabel 3 (perpotongan garis kanan tabel 3 dengan garis bawah tabel 1–2; gunakan garis bantu kuning).</li>
+    ${!isB ? `<div class="panel"><h3>Cara kalibrasi template sendiri</h3><ol class="sub" style="padding-left:18px;line-height:1.7">
+      <li>4 <b>sudut patokan</b> harus membentuk <b>persegi panjang</b> di kertas dan sama setiap kali scan. Pilih sudut-sudut terluar tabel jawaban Anda (garis bantu kuning membantu menempatkan titik ke-3).</li>
       <li>Geser titik 1–4, lalu Luruskan. Hasil yang benar: semua garis tabel tegak lurus.</li>
       <li>Isi jumlah soal, soal per tabel (mis. 15,15,10) dan jumlah pilihan.</li>
       <li>Ketuk titik tengah: kotak A soal 1 → kotak terakhir (E) soal 1 → kotak A baris terakhir tabel 1 → kotak A baris pertama tabel 2, 3, dst.</li>
       <li>Periksa kotak biru sudah tepat di atas tiap kotak. Titik bisa digeser. Simpan.</li>
-      <li>Opsional: jika foto kalibrasi adalah lembar kosong, centang "jadikan baseline" agar huruf tercetak tidak dikira jawaban.</li></ol></div>`;
+      <li>Opsional: jika foto kalibrasi adalah lembar kosong, centang "jadikan baseline" agar huruf tercetak tidak dikira jawaban.</li></ol></div>` : ''}`;
   $('#tSens').oninput = e => {
     DB.settings.sens = +e.target.value; $('#tSensV').textContent = e.target.value; persist();
   };
 }
 $('#tab-template').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
-  if (b.dataset.act === 'cal') startCapture('calib', {}, !!b.dataset.cam);
+  if (b.dataset.act === 'useBuiltin') switchTemplate('builtin');
+  else if (b.dataset.act === 'useCustom') switchTemplate('custom');
+  else if (b.dataset.act === 'cal') startCapture('calib', {}, !!b.dataset.cam);
   else if (b.dataset.act === 'base') startCapture('baseline', {}, false);
   else if (b.dataset.act === 'delbase') { if (confirm('Hapus baseline?')) { TPL.baseline = null; saveTemplate(); renderTemplate(); } }
 });
@@ -1419,7 +1501,7 @@ function tableRows(exam, cls, withAns) {
   if (withAns) for (let q = 1; q <= n; q++) head.push(String(q));
   const rows = [head];
   cls.students.forEach((nm, i) => {
-    const r = getRes(exam.id, cls.id, i), sc = r && key ? score(r.ans, key) : null;
+    const r = getRes(exam.id, cls.id, i), sc = r && key ? score(r.ans, key, exam) : null;
     const row = [i + 1, nm, ST_LABEL[statusOf(r)], sc ? sc.benar : '', sc ? sc.salah : '', sc ? sc.nilai : ''];
     if (withAns) for (let q = 0; q < n; q++) row.push(r ? (r.ans[q] || '-') : '');
     rows.push(row);
@@ -1693,9 +1775,10 @@ function calValid() {
 }
 function stepCalib() {
   if (!S.cal) {
-    const t = TPL || { numQ: 40, perTable: [15, 15, 10], nc: 5 };
+    const bt = (TPL && !TPL.builtin ? TPL : STASH.custom) || TPL;   // isi awal dari template sendiri bila ada
+    const t = bt || { numQ: 40, perTable: [15, 15, 10], nc: 5 };
     let pts = [];
-    if (TPL && TPL.pts) { const k = S.H / TPL.H, f = p => [p[0], p[1] * k]; pts = [TPL.pts.a1, TPL.pts.cLast, TPL.pts.rLast, ...TPL.pts.starts].map(f); }
+    if (bt && bt.pts) { const k = S.H / bt.H, f = p => [p[0], p[1] * k]; pts = [bt.pts.a1, bt.pts.cLast, bt.pts.rLast, ...bt.pts.starts].map(f); }
     S.cal = { numQ: t.numQ, perTable: t.perTable.slice(), nc: t.nc, pts, drag: -1 };
   }
   const c = S.cal;
@@ -1754,8 +1837,9 @@ function saveCalib() {
   t.corners = S.corners; t.by = EMAIL || 'lokal'; t.at = Date.now();
   t.baseline = $('#cBase').checked ? roundRatios(OMR.measure(S.bin, S.W, S.H, t)) : null;
   t.pts = { a1: rp(t.pts.a1), cLast: rp(t.pts.cLast), rLast: rp(t.pts.rLast), starts: t.pts.starts.map(rp) };
+  if (TPL && TPL.builtin) STASH.builtin = JSON.parse(JSON.stringify(TPL));
   TPL = t; saveTemplate(); closeScanner(); renderAll();
-  toast('Template tersimpan' + (t.baseline ? ' (dengan baseline)' : ''), 'ok');
+  toast('Template sendiri tersimpan dan dipakai' + (t.baseline ? ' (dengan baseline)' : ''), 'ok');
 }
 const rp = p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
 const roundRatios = r => r.map(row => row.map(v => Math.round(v * 1000) / 1000));
@@ -1833,7 +1917,7 @@ function updCell(q) {
 function updSum() {
   const a = S.ans.join(''), key = reviewKey();
   let h = `<div>Ganda <b data-testid="review-double-count">${(a.match(/\*/g) || []).length}</b></div><div>Kosong <b>${(a.match(/-/g) || []).length}</b></div>`;
-  if (key) { const s = score(a, key); h += `<div>Benar <b data-testid="review-correct">${s.benar}</b></div><div>Salah <b>${s.salah}</b></div><div>Nilai <b data-testid="review-score">${fmtNum(s.nilai)}</b></div>`; }
+  if (key) { const s = score(a, key, getExam(S.ctx.examId)); h += `<div>Benar <b data-testid="review-correct">${s.benar}</b></div><div>Salah <b>${s.salah}</b></div><div>Nilai <b data-testid="review-score">${fmtNum(s.nilai)}</b></div>`; }
   $('#rSum').innerHTML = h;
 }
 function drawReview() {
