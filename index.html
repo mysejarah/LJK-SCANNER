@@ -89,6 +89,28 @@ table.att{width:100%;border-collapse:collapse;font-size:14px}
 .st-belum{background:#eee9dc;color:#6b6557}
 .st-sudah{background:var(--okbg);color:var(--ok)}
 .st-cek{background:var(--warnbg);color:var(--warn)}
+table.hist{width:100%;border-collapse:collapse;font-size:14px}
+.hist th{background:#f8f6ef;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);padding:10px;border-bottom:1px solid var(--line)}
+.hist td{padding:6px 10px;border-bottom:1px solid #efeadc;vertical-align:middle}
+.hist tr:last-child td{border-bottom:0}
+.hist input[type=text],.hist input[type=number]{padding:7px 9px}
+.hist .h-no{width:40px;font-weight:700;color:var(--ink2)}
+.hist .h-t{white-space:nowrap;color:var(--ink2);font-size:12px}
+.hist .h-n{width:96px}
+.hist .h-b,.hist .h-s{text-align:center;width:60px}
+.hist .h-x{text-align:right;width:56px}
+@media (max-width:640px){
+  table.hist thead{display:none}
+  table.hist tr{display:grid;grid-template-columns:30px 1fr 1fr 1fr;grid-template-areas:"no name name x" "no t t t" "no b s n";align-items:center;border-bottom:1px solid #efeadc;padding:10px 4px;gap:2px 0}
+  .hist td{border:0;padding:3px 6px}
+  .hist .h-no{grid-area:no;align-self:start}
+  .hist .h-name{grid-area:name}
+  .hist .h-t{grid-area:t}
+  .hist .h-x{grid-area:x;width:auto}
+  .hist .h-b,.hist .h-s,.hist .h-n{width:auto;text-align:left;display:flex;flex-direction:column;gap:1px;font-weight:700}
+  .hist .h-b{grid-area:b}.hist .h-s{grid-area:s}.hist .h-n{grid-area:n}
+  .hist .h-b::before,.hist .h-s::before,.hist .h-n::before{content:attr(data-l);font-size:11px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:96px}
 .stat b{display:block;font-size:20px}
@@ -250,12 +272,14 @@ table.att{width:100%;border-collapse:collapse;font-size:14px}
     </div>
   </header>
   <nav class="tabs">
-    <button class="tab" data-tab="absen" data-testid="tab-absen">Absensi &amp; Scan</button>
+    <button class="tab" data-tab="langsung" data-testid="tab-langsung">Scan Langsung</button>
+    <button class="tab" data-tab="absen" data-testid="tab-absen">Scan Perkelas</button>
     <button class="tab" data-tab="kelas" data-testid="tab-kelas">Daftar Kelas</button>
     <button class="tab" data-tab="kunci" data-testid="tab-kunci">Kunci Jawaban</button>
     <button class="tab" data-tab="template" data-testid="tab-template">Template Lembar</button>
   </nav>
   <main>
+    <section id="tab-langsung" class="hidden"></section>
     <section id="tab-absen" class="hidden"></section>
     <section id="tab-kelas" class="hidden"></section>
     <section id="tab-kunci" class="hidden"></section>
@@ -975,10 +999,11 @@ let STASH = {};                // template yang TIDAK aktif (bawaan / sendiri), 
 let UID = null, EMAIL = '';
 let fb = null, fs = null;      // firebase auth & firestore
 let unsubUser = null, unsubTpl = null, saveTimer = null, lastSaved = '';
-const UI = Object.assign({ tab: 'absen', examId: null, classId: null, keyExamId: null, keyJenjang: null, withAns: false },
+const UI = Object.assign({ tab: 'langsung', examId: null, classId: null, keyExamId: null, keyJenjang: null, withAns: false },
   JSON.parse(localStorage.getItem('omr_ui') || '{}'));
 
-function emptyData() { return { classes: [], exams: [], results: {}, settings: { sens: 75 } }; }
+function emptyQuick() { return { key: '', n: null, bobot: null, history: [] }; }
+function emptyData() { return { classes: [], exams: [], results: {}, settings: { sens: 75 }, quick: emptyQuick() }; }
 function normalize(d) {
   const e = emptyData();
   d = d && typeof d === 'object' ? d : {};
@@ -986,7 +1011,8 @@ function normalize(d) {
     classes: Array.isArray(d.classes) ? d.classes : e.classes,
     exams: Array.isArray(d.exams) ? d.exams : e.exams,
     results: d.results && typeof d.results === 'object' ? d.results : e.results,
-    settings: Object.assign(e.settings, d.settings || {})
+    settings: Object.assign(e.settings, d.settings || {}),
+    quick: (q => ({ key: typeof q.key === 'string' ? q.key : '', n: q.n || null, bobot: q.bobot || null, history: Array.isArray(q.history) ? q.history : [] }))(d.quick && typeof d.quick === 'object' ? d.quick : {})
   };
 }
 const saveUI = () => localStorage.setItem('omr_ui', JSON.stringify(UI));
@@ -1201,9 +1227,10 @@ function parseNames(text) {
 
 /* ---------- Render ---------- */
 function renderAll() {
+  if (!['langsung', 'absen', 'kelas', 'kunci', 'template'].includes(UI.tab)) UI.tab = 'langsung';
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
-  ['absen', 'kelas', 'kunci', 'template'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== UI.tab));
-  ({ absen: renderAbsen, kelas: renderKelas, kunci: renderKunci, template: renderTemplate })[UI.tab]();
+  ['langsung', 'absen', 'kelas', 'kunci', 'template'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== UI.tab));
+  ({ langsung: renderLangsung, absen: renderAbsen, kelas: renderKelas, kunci: renderKunci, template: renderTemplate })[UI.tab]();
 }
 $$('.tab').forEach(b => b.onclick = () => { UI.tab = b.dataset.tab; saveUI(); renderAll(); });
 function goTab(t) { UI.tab = t; saveUI(); renderAll(); window.scrollTo(0, 0); }
@@ -1220,7 +1247,7 @@ function renderAbsen() {
   if (!getExam(UI.examId)) UI.examId = DB.exams[0] ? DB.exams[0].id : null;
   if (!getClass(UI.classId)) UI.classId = sortedClasses()[0] ? sortedClasses()[0].id : null;
   const exam = getExam(UI.examId), cls = getClass(UI.classId);
-  let h = `<div class="panel"><h2>Absensi &amp; Scan</h2><p class="sub">Pilih ujian dan kelas, lalu scan lembar tiap siswa sesuai nomor absen.</p>
+  let h = `<div class="panel"><h2>Scan Perkelas</h2><p class="sub">Pilih ujian dan kelas, lalu scan lembar tiap siswa sesuai nomor absen.</p>
     <div class="row wrap">
       <label class="fld"><span>Ujian / Mata pelajaran</span><select id="selExam" data-testid="absen-exam-select">${DB.exams.map(e => `<option value="${e.id}" ${e.id === UI.examId ? 'selected' : ''}>${esc(e.name)}</option>`).join('') || '<option>— belum ada ujian —</option>'}</select></label>
       <label class="fld"><span>Kelas</span><select id="selClass" data-testid="absen-class-select">${classOptions(UI.classId) || '<option>— belum ada kelas —</option>'}</select></label>
@@ -1282,6 +1309,130 @@ $('#tab-absen').addEventListener('click', e => {
   else if (act === 'xlsx1') exportXlsx(exam, [cls]);
   else if (act === 'xlsxAll') exportXlsx(exam, sortedClasses());
 });
+
+/* === Tab Scan Langsung (tanpa kelas/ujian; riwayat nilai tersimpan) === */
+const QUICK_MAX = 2000;   // batas riwayat agar dokumen Firestore (1 MiB) tidak penuh
+function quickN() { return examN(DB.quick); }
+function renderLangsung() {
+  const q = DB.quick, N = quickN(), key = q.key, filled = (key.slice(0, N).match(/[A-E]/g) || []).length;
+  const hist = q.history, avg = hist.length ? hist.reduce((a, r) => a + (+r.nilai || 0), 0) / hist.length : null;
+  const sc = key ? score('', key, q) : null;
+  const rows = hist.map((r, i) => ({ r, i })).reverse();
+  $('#tab-langsung').innerHTML = `<div class="panel"><h2>Scan Langsung</h2>
+    <p class="sub">Tanpa ujian, kelas, atau daftar siswa. Isi kunci jawaban dan bobot, lalu langsung scan. Nama diketik sendiri, dan semua nilai tersimpan di riwayat untuk diekspor ke Excel.</p>
+    ${TPL ? '' : `<div class="note warn">Template lembar belum dikalibrasi. <button class="btn sm" data-act="goto" data-t="template">Kalibrasi sekarang</button></div>`}
+    <label class="fld"><span>Kunci jawaban (tempel: "ABCDE…" atau "1. A 2. B …"; tanda - = nomor kosong)</span>
+      <textarea id="qKey" rows="3" placeholder="mis. ABCDABCDAB…" data-testid="quick-key-input">${esc(key)}</textarea></label>
+    <p class="hint" style="margin:6px 0 12px" data-testid="quick-key-info">${key ? `Kunci terisi ${filled} dari ${N} soal.` : 'Kunci belum diisi.'}</p>
+    <div class="row wrap">
+      <label class="fld"><span>Jumlah soal (maks ${numQ()})</span><input type="number" id="qN" min="1" max="${numQ()}" value="${q.n || ''}" placeholder="${numQ()}" data-testid="quick-n-input"></label>
+      <label class="fld"><span>Bobot per soal benar</span><input type="number" id="qBobot" min="0" step="any" value="${q.bobot || ''}" placeholder="kosong = total 100" data-testid="quick-bobot-input"></label>
+    </div>
+    <p class="hint" style="margin:6px 0 12px">${sc ? `Nilai maksimal: <b>${fmtNum(sc.maks)}</b>${q.bobot ? '' : ' (bobot otomatis = 100 ÷ jumlah soal berkunci)'}` : ''}</p>
+    <div class="row wrap">
+      <button class="btn pri" data-act="qcam" data-testid="quick-camera-button">${ICON.cam}Scan kamera</button>
+      <button class="btn" data-act="qup" data-testid="quick-upload-button">${ICON.up}Unggah foto</button>
+      <button class="btn" data-act="qman" data-testid="quick-manual-button">Input manual</button>
+      <button class="btn" data-act="qkey" data-testid="quick-key-scan-button">Scan lembar kunci</button>
+    </div></div>
+    <div class="panel"><h3>Riwayat nilai</h3>
+      <div class="stats">
+        <div class="stat"><b data-testid="quick-count">${hist.length}</b><span>Tersimpan</span></div>
+        <div class="stat"><b data-testid="quick-avg">${avg === null ? '–' : fmtNum(Math.round(avg * 100) / 100)}</b><span>Rata-rata</span></div>
+      </div>
+      ${hist.length ? `<div class="tbl-wrap"><table class="hist" data-testid="quick-table"><thead><tr><th>No</th><th>Nama</th><th>Waktu</th><th style="text-align:center">Benar</th><th style="text-align:center">Salah</th><th>Nilai</th><th></th></tr></thead><tbody>
+      ${rows.map(({ r, i }) => `<tr data-i="${i}" data-testid="quick-row-${i + 1}">
+        <td class="h-no">${i + 1}</td>
+        <td class="h-name"><input type="text" data-f="name" value="${esc(r.name || '')}" placeholder="Nama (opsional)" data-testid="quick-name-${i + 1}"></td>
+        <td class="h-t">${esc(fmtTime(r.t))}</td>
+        <td class="h-b" data-l="Benar">${r.benar ?? '–'}</td><td class="h-s" data-l="Salah">${r.salah ?? '–'}</td>
+        <td class="h-n" data-l="Nilai"><input type="number" step="any" data-f="nilai" value="${r.nilai ?? ''}" data-testid="quick-nilai-${i + 1}"></td>
+        <td class="h-x"><button class="btn sm danger" data-act="qdel" data-testid="quick-del-${i + 1}">Hapus</button></td></tr>`).join('')}
+      </tbody></table></div>
+      <label class="chk" style="margin:12px 0"><input type="checkbox" id="qWithAns" ${UI.withAns ? 'checked' : ''}>Sertakan jawaban per nomor di ekspor</label>
+      <div class="row wrap">
+        <button class="btn" data-act="qcopy" data-testid="quick-copy-button">Salin tabel</button>
+        <button class="btn pri" data-act="qxlsx" data-testid="quick-xlsx-button">Ekspor Excel</button>
+        <button class="btn" data-act="qcsv" data-testid="quick-csv-button">Ekspor CSV</button>
+        <button class="btn danger" data-act="qclear" data-testid="quick-clear-button">Hapus semua riwayat</button>
+      </div>` : '<div class="note info">Belum ada riwayat. Hasil scan yang disimpan akan muncul di sini.</div>'}
+    </div>`;
+  const wa = $('#qWithAns'); if (wa) wa.onchange = () => { UI.withAns = wa.checked; saveUI(); };
+}
+const fmtTime = t => { try { return new Date(t).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+$('#tab-langsung').addEventListener('change', e => {
+  const t = e.target, q = DB.quick;
+  if (t.id === 'qKey') { q.key = parseKey(t.value, numQ(), letters()); if (!/[A-E]/.test(q.key)) q.key = ''; persist(); renderLangsung(); }
+  else if (t.id === 'qN') { const v = Math.floor(+t.value); q.n = v >= 1 && v <= numQ() ? v : null; persist(); renderLangsung(); }
+  else if (t.id === 'qBobot') { const v = +t.value; q.bobot = v > 0 ? v : null; persist(); renderLangsung(); }
+  else if (t.dataset.f) {
+    const tr = t.closest('tr'), r = q.history[+tr.dataset.i]; if (!r) return;
+    if (t.dataset.f === 'name') r.name = t.value.trim();
+    else { const v = t.value === '' ? null : +t.value; r.nilai = v; r.edited = true; }
+    persist(); renderLangsung();
+  }
+});
+$('#tab-langsung').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, q = DB.quick;
+  if (act === 'goto') return goTab(b.dataset.t);
+  if (act === 'qcam' || act === 'qup') return startCapture('quick', {}, act === 'qcam');
+  if (act === 'qkey') return startCapture('key', { jenjang: '', quick: true }, true);
+  if (act === 'qman') {
+    if (!quickReady()) return;
+    S = { mode: 'quick', ctx: {}, manual: new Set(), ans: Array(numQ()).fill('-'), warped: null, ratios: null };
+    openScanner(); return stepReview();
+  }
+  if (act === 'qdel') { const tr = b.closest('tr'); q.history.splice(+tr.dataset.i, 1); persist(); return renderLangsung(); }
+  if (act === 'qclear') { if (confirm(`Hapus semua ${q.history.length} riwayat nilai? Pastikan sudah diekspor.`)) { q.history = []; persist(); renderLangsung(); toast('Riwayat dihapus'); } return; }
+  if (act === 'qcopy') return copyQuick();
+  if (act === 'qxlsx') return exportQuick(true);
+  if (act === 'qcsv') return exportQuick(false);
+});
+function quickReady() {
+  if (!/[A-E]/.test(DB.quick.key)) { toast('Isi kunci jawaban dulu', 'bad'); const k = $('#qKey'); if (k) k.focus(); return false; }
+  if (DB.quick.history.length >= QUICK_MAX) { toast(`Riwayat penuh (${QUICK_MAX}). Ekspor ke Excel lalu hapus riwayat.`, 'bad'); return false; }
+  return true;
+}
+function quickRows(withAns) {
+  const q = DB.quick, n = numQ(), head = ['No', 'Waktu', 'Nama', 'Benar', 'Salah', 'Nilai'];
+  if (withAns) for (let i = 1; i <= n; i++) head.push(String(i));
+  const rows = [head];
+  q.history.forEach((r, i) => {
+    const row = [i + 1, fmtTime(r.t), r.name || '', r.benar ?? '', r.salah ?? '', r.nilai ?? ''];
+    if (withAns) for (let k = 0; k < n; k++) row.push((r.ans || '')[k] || '-');
+    rows.push(row);
+  });
+  if (withAns && q.key) rows.push(['', '', 'KUNCI', '', '', '', ...q.key.padEnd(n, '-').slice(0, n).split('')]);
+  return rows;
+}
+async function copyQuick() {
+  const dec = (1.5).toLocaleString().charAt(1);
+  const tsv = quickRows(UI.withAns).map(r => r.map(v => typeof v === 'number' ? String(v).replace('.', dec) : String(v)).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = tsv; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('Tabel disalin — tempel (Ctrl+V) di Excel', 'ok');
+}
+function downloadCsv(rows, name) {
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function exportQuick(xlsx) {
+  if (!DB.quick.history.length) return toast('Riwayat masih kosong', 'bad');
+  const rows = quickRows(UI.withAns), name = 'Riwayat Scan Langsung ' + new Date().toISOString().slice(0, 10);
+  if (xlsx) {
+    try {
+      if (!window.XLSX) await loadScript(XLSX_URL);
+      const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 5 }, { wch: 20 }, { wch: 28 }, { wch: 7 }, { wch: 7 }, { wch: 8 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Nilai');
+      XLSX.writeFile(wb, name + '.xlsx'); toast('File Excel diunduh', 'ok'); return;
+    } catch (e) { downloadCsv(rows, name); return toast('SheetJS gagal dimuat — diunduh sebagai CSV', 'bad'); }
+  }
+  downloadCsv(rows, name); toast('File CSV diunduh', 'ok');
+}
 
 /* === Tab Daftar Kelas === */
 function renderKelas() {
@@ -1556,6 +1707,7 @@ let pending = null;
 
 function startCapture(mode, ctx, cam) {
   if (mode !== 'calib' && !TPL) { toast('Kalibrasi template lembar terlebih dahulu', 'bad'); return goTab('template'); }
+  if (mode === 'quick' && !quickReady()) return;
   if (mode === 'student') {
     const exam = getExam(ctx.examId), cls = getClass(ctx.classId);
     if (!exam || !cls) return toast('Pilih ujian dan kelas', 'bad');
@@ -1591,7 +1743,8 @@ function fileToCanvas(file) {
 
 function scanTitle() {
   if (S.mode === 'student') { const c = getClass(S.ctx.classId); return `${S.ctx.idx + 1}. ${c.students[S.ctx.idx] || ''} — ${getExam(S.ctx.examId).name}`; }
-  return { key: 'Scan lembar kunci — jenjang ' + (S.ctx.jenjang || ''), calib: 'Kalibrasi template', baseline: 'Baseline lembar kosong' }[S.mode];
+  if (S.mode === 'quick') return 'Scan Langsung';
+  return { key: S.ctx.quick ? 'Scan lembar kunci — Scan Langsung' : 'Scan lembar kunci — jenjang ' + (S.ctx.jenjang || ''), calib: 'Kalibrasi template', baseline: 'Baseline lembar kosong' }[S.mode];
 }
 function openScanner() { $('#scanTitle').textContent = scanTitle(); $('#scan').classList.remove('hidden'); document.body.classList.add('noscroll'); }
 function closeScanner() { $('#scan').classList.add('hidden'); document.body.classList.remove('noscroll'); S = null; editor = null; }
@@ -1860,6 +2013,7 @@ function recompute() {
   S.dec.forEach((d, q) => { if (!S.manual.has(q)) S.ans[q] = d.ch; });
 }
 function reviewKey() {
+  if (S.mode === 'quick') return DB.quick.key;
   if (S.mode !== 'student') return '';
   return keyOf(getExam(S.ctx.examId), getClass(S.ctx.classId).jenjang);
 }
@@ -1879,12 +2033,14 @@ function stepReview() {
       : `<div class="note info" style="background:#18243a;color:#b9c4d6">Foto siswa tidak disimpan. Koreksi jawaban langsung di daftar per nomor, atau scan ulang.</div>`}</div>
     <div>
       ${S.ratios ? `<label class="fld"><span>Sensitivitas: <b id="sensV">${DB.settings.sens}</b></span><input type="range" id="sens" min="1" max="100" value="${DB.settings.sens}" data-testid="review-sensitivity-slider"></label>` : ''}
+      ${S.mode === 'quick' ? `<label class="fld" style="margin-bottom:10px"><span>Nama (ketik sendiri, opsional)</span><input type="text" id="qName" value="${esc(S.name || '')}" placeholder="mis. Budi" data-testid="review-name-input"></label>` : ''}
       <div class="sum" id="rSum" data-testid="review-summary"></div>
-      ${key || S.mode !== 'student' ? '' : '<p class="hint">Kunci untuk jenjang ini belum diisi — nilai belum dihitung.</p>'}
+      ${key || S.mode === 'key' ? '' : '<p class="hint">Kunci untuk jenjang ini belum diisi — nilai belum dihitung.</p>'}
       <div class="qgrid" id="rGrid">${Array.from({ length: n }, (_, q) => `<label class="qc" id="qc${q}"><span>${q + 1}</span><select data-q="${q}" data-testid="review-q-${q + 1}">${opts.map(o => `<option value="${o}">${o === '-' ? '–' : o === '*' ? 'Ganda' : o}</option>`).join('')}</select></label>`).join('')}</div>
     </div></div>`;
   for (let q = 0; q < n; q++) updCell(q);
   updSum(); drawReview();
+  const qn = $('#qName'); if (qn) qn.oninput = () => { S.name = qn.value; };
   $('#rGrid').onchange = e => { const q = +e.target.dataset.q; S.ans[q] = e.target.value; S.manual.add(q); updCell(q); updSum(); drawReview(); };
   const sl = $('#sens');
   if (sl) sl.oninput = () => {
@@ -1905,7 +2061,7 @@ function stepReview() {
   if (S.src) foot.push({ html: 'Ulangi sudut', tid: 'review-back-button', fn: stepCorners });
   if (existing) foot.push({ html: 'Hapus hasil', cls: 'danger', tid: 'review-delete-button', fn: () => { if (confirm('Hapus hasil scan siswa ini?')) { setRes(S.ctx.examId, S.ctx.classId, S.ctx.idx, null); persist(); closeScanner(); renderAll(); } } });
   foot.push({ html: 'Batal', tid: 'review-cancel-button', fn: closeScanner });
-  foot.push({ html: S.mode === 'key' ? 'Simpan sebagai kunci' : 'Simpan', cls: 'pri', tid: 'review-save-button', fn: saveReview });
+  foot.push({ html: S.mode === 'key' ? 'Simpan sebagai kunci' : S.mode === 'quick' ? 'Simpan ke riwayat' : 'Simpan', cls: 'pri', tid: 'review-save-button', fn: saveReview });
   setFoot(foot);
 }
 function updCell(q) {
@@ -1917,7 +2073,7 @@ function updCell(q) {
 function updSum() {
   const a = S.ans.join(''), key = reviewKey();
   let h = `<div>Ganda <b data-testid="review-double-count">${(a.match(/\*/g) || []).length}</b></div><div>Kosong <b>${(a.match(/-/g) || []).length}</b></div>`;
-  if (key) { const s = score(a, key, getExam(S.ctx.examId)); h += `<div>Benar <b data-testid="review-correct">${s.benar}</b></div><div>Salah <b>${s.salah}</b></div><div>Nilai <b data-testid="review-score">${fmtNum(s.nilai)}</b></div>`; }
+  if (key) { const s = score(a, key, S.mode === 'quick' ? DB.quick : getExam(S.ctx.examId)); h += `<div>Benar <b data-testid="review-correct">${s.benar}</b></div><div>Salah <b>${s.salah}</b></div><div>Nilai <b data-testid="review-score">${fmtNum(s.nilai)}</b></div>`; }
   $('#rSum').innerHTML = h;
 }
 function drawReview() {
@@ -1943,6 +2099,16 @@ function saveReview() {
     setRes(S.ctx.examId, S.ctx.classId, S.ctx.idx, { ans: str, t: Date.now() });
     persist(); closeScanner(); renderAll();
     toast(str.includes('*') ? 'Tersimpan — ada jawaban ganda (Perlu cek)' : 'Tersimpan', str.includes('*') ? '' : 'ok');
+  } else if (S.mode === 'quick') {
+    if (DB.quick.history.length >= QUICK_MAX) return toast(`Riwayat penuh (${QUICK_MAX}). Ekspor lalu hapus riwayat.`, 'bad');
+    const sc = score(str, DB.quick.key, DB.quick);
+    DB.quick.history.push({ id: newId(), t: Date.now(), name: (S.name || '').trim(), ans: str, benar: sc.benar, salah: sc.salah, nilai: sc.nilai });
+    persist(); closeScanner(); renderAll();
+    toast(str.includes('*') ? 'Tersimpan — ada jawaban ganda, cek nilainya' : 'Nilai ' + fmtNum(sc.nilai) + ' tersimpan', str.includes('*') ? '' : 'ok');
+  } else if (S.mode === 'key' && S.ctx.quick) {
+    DB.quick.key = str.replace(/\*/g, '-');
+    persist(); closeScanner(); renderAll();
+    toast('Kunci Scan Langsung disimpan', 'ok');
   } else if (S.mode === 'key') {
     const ex = getExam(S.ctx.examId); ex.keys = ex.keys || {};
     ex.keys[S.ctx.jenjang] = str.replace(/\*/g, '-');
